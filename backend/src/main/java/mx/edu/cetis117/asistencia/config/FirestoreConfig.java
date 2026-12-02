@@ -10,10 +10,6 @@ public class FirestoreConfig {
 
     @Bean
     public Firestore firestore() {
-        if (System.getenv("FIRESTORE_EMULATOR_HOST") != null) {
-            throw new IllegalStateException("Retira FIRESTORE_EMULATOR_HOST para usar el proyecto Firestore configurado.");
-        }
-
         return FirestoreOptions.newBuilder()
                 .setProjectId("cae-controlasistenciaescolar")
                 .setDatabaseId("(default)")
