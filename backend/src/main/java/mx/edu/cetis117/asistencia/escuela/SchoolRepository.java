@@ -1,0 +1,557 @@
+package mx.edu.cetis117.asistencia.escuela;
+
+import com.google.cloud.firestore.CollectionReference;
+import com.google.cloud.firestore.DocumentReference;
+import com.google.cloud.firestore.DocumentSnapshot;
+import com.google.cloud.firestore.Firestore;
+import com.google.cloud.firestore.Query;
+import com.google.cloud.firestore.Transaction;
+import org.springframework.stereotype.Repository;
+
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+@Repository
+public class SchoolRepository {
+    @FunctionalInterface
+    public interface Work<T> {
+        T apply(Session session) throws Exception;
+    }
+
+    private final Firestore firestore;
+    private final SchoolAccess access;
+
+    public SchoolRepository(Firestore firestore, SchoolAccess access) {
+        this.firestore = firestore;
+        this.access = access;
+    }
+
+    public <T> T transaction(SchoolContext context, Work<T> work) {
+        if (context == null) {
+            throw new SchoolAccessDeniedException();
+        }
+        return SchoolAccess.await(firestore.runTransaction(tx -> {
+            DocumentReference school = access.school(context);
+            SchoolAccess.Scope scope = access.revalidate(tx, school, context);
+            var session = new Session(tx, school, context, scope);
+            try {
+                T result = work.apply(session);
+                session.flush();
+                return result;
+            } finally {
+                session.open = false;
+            }
+        }));
+    }
+
+    public static final class Session {
+        private enum Action { CREATE, SET, DELETE }
+        private record Mutation(Action action, Map<String, Object> data) {}
+
+        private final Transaction tx;
+        private final DocumentReference school;
+        private final SchoolContext context;
+        private final SchoolAccess.Scope scope;
+        private final Map<DocumentReference, Mutation> pending = new LinkedHashMap<>();
+        private boolean open = true;
+
+        private Session(Transaction tx, DocumentReference school, SchoolContext context, SchoolAccess.Scope scope) {
+            this.tx = tx;
+            this.school = school;
+            this.context = context;
+            this.scope = scope;
+        }
+
+        public SchoolPrincipal.Kind actorKind() { return context.principal().kind(); }
+        public ZoneId zoneId() { return scope.zoneId(); }
+
+        public boolean hasSchoolWideScope() {
+            return scope.role() == SchoolAccess.Role.ADMINISTRADOR;
+        }
+
+        public boolean hasGroup(String idGrupo) {
+            checkOpen();
+            return idGrupo != null && (hasSchoolWideScope()
+                    || scope.role() == SchoolAccess.Role.PERSONAL && scope.groups().contains(idGrupo));
+        }
+
+        public boolean hasStudent(String idAlumno) {
+            checkOpen();
+            if (idAlumno == null) {
+                return false;
+            }
+            if (hasSchoolWideScope()) {
+                return true;
+            }
+            return switch (scope.role()) {
+                case PERSONAL -> read(document(SchoolCollection.ALUMNOS, idAlumno))
+                        .map(alumno -> hasGroup(string(alumno, "idGrupo"))).orElse(false);
+                case TUTOR -> activeAssociation(SchoolCollection.VINCULOS_TUTOR, "uid", idAlumno);
+                case DISPOSITIVO -> activeAssociation(SchoolCollection.ASIGNACIONES_LECTOR, "idDispositivo", idAlumno);
+                default -> false;
+            };
+        }
+
+        public Optional<Map<String, Object>> get(SchoolCollection collection, String id) {
+            checkRead(collection);
+            return read(document(collection, id)).filter(data -> visible(collection, id, data));
+        }
+
+        public Map<String, Map<String, Object>> list(SchoolCollection collection) {
+            checkRead(collection);
+            if (collection == SchoolCollection.DEDUPLICACION || collection == SchoolCollection.CLAVES_UNICAS) {
+                throw new SchoolAccessDeniedException();
+            }
+            CollectionReference ref = collection(collection);
+            return search(ref, ref, (id, data) -> visible(collection, id, data));
+        }
+
+        public Map<String, Map<String, Object>> findByStudent(SchoolCollection collection, String idAlumno) {
+            checkRead(collection);
+            if (collection != SchoolCollection.REGISTROS && collection != SchoolCollection.SUSPENSIONES) {
+                throw new IllegalArgumentException("Colección sin búsqueda por alumno.");
+            }
+            SchoolPrincipal.documentId(idAlumno);
+            if (!hasStudent(idAlumno)) {
+                return Map.of();
+            }
+            CollectionReference ref = collection(collection);
+            return search(ref, ref.whereEqualTo("idAlumno", idAlumno),
+                    (id, data) -> idAlumno.equals(data.get("idAlumno")) && visible(collection, id, data));
+        }
+
+        public void create(SchoolCollection collection, String id, Map<String, Object> data) {
+            mutate(collection, id, data, Action.CREATE);
+        }
+
+        public void set(SchoolCollection collection, String id, Map<String, Object> data) {
+            mutate(collection, id, data, Action.SET);
+        }
+
+        public void synchronizeMembershipIndex(String uid) {
+            checkOpen();
+            if (context.permission() != SchoolPermission.GESTIONAR_MEMBRESIAS || !hasSchoolWideScope()) {
+                throw new SchoolAccessDeniedException();
+            }
+            var memberRef = document(SchoolCollection.MEMBRESIAS, uid);
+            var mutation = pending.get(memberRef);
+            if (mutation == null || mutation.action() == Action.DELETE) {
+                throw new IllegalStateException("Falta el cambio de membresía de la transacción.");
+            }
+            var account = school.getFirestore().collection("cuentas").document(SchoolPrincipal.documentId(uid));
+            var pointer = account.collection("escuelas").document(context.escuelaId());
+            boolean enabled = Boolean.TRUE.equals(mutation.data().get("activo"));
+            if (enabled && !read(account).filter(doc -> Boolean.TRUE.equals(doc.get("activo"))).isPresent()) {
+                throw new SchoolAccessDeniedException();
+            }
+            boolean exists = read(pointer).isPresent();
+            if (enabled || exists) {
+                stage(pointer, exists ? Action.SET : Action.CREATE, Map.of("activo", enabled));
+            }
+        }
+
+        public void delete(SchoolCollection collection, String id) {
+            mutate(collection, id, Map.of(), Action.DELETE);
+        }
+
+        public Optional<Map<String, Object>> getHorario(String grupoId, String horarioId) {
+            CollectionReference horarios = horarios(grupoId, false);
+            return read(horarios.document(SchoolPrincipal.documentId(horarioId)));
+        }
+
+        public Map<String, Map<String, Object>> listHorarios(String grupoId) {
+            CollectionReference horarios = horarios(grupoId, false);
+            return search(horarios, horarios, (id, data) -> true);
+        }
+
+        public void setHorario(String grupoId, String horarioId, Map<String, Object> data) {
+            var ref = horarios(grupoId, true).document(SchoolPrincipal.documentId(horarioId));
+            data = copy(data);
+            rejectExternalValues(data);
+            stage(ref, read(ref).isPresent() ? Action.SET : Action.CREATE, data);
+        }
+
+        public void createHorario(String grupoId, String horarioId, Map<String, Object> data) {
+            var ref = horarios(grupoId, true).document(SchoolPrincipal.documentId(horarioId));
+            data = copy(data);
+            rejectExternalValues(data);
+            if (read(ref).isPresent()) {
+                throw new SchoolAccessDeniedException();
+            }
+            stage(ref, Action.CREATE, data);
+        }
+
+        private CollectionReference horarios(String grupoId, boolean write) {
+            checkOpen();
+            SchoolPermission permission = context.permission();
+            if (write ? permission != SchoolPermission.GESTIONAR_HORARIOS
+                    : !Set.of(SchoolPermission.LEER, SchoolPermission.GESTIONAR_HORARIOS,
+                        SchoolPermission.MONITOREAR, SchoolPermission.REGISTRAR_ASISTENCIA).contains(permission)) {
+                throw new SchoolAccessDeniedException();
+            }
+            if (!hasGroup(grupoId) && !(!write && scope.role() == SchoolAccess.Role.DISPOSITIVO && deviceHasGroup(grupoId))) {
+                throw new SchoolAccessDeniedException();
+            }
+            var group = document(SchoolCollection.GRUPOS, grupoId);
+            if (read(group).isEmpty()) {
+                throw new SchoolAccessDeniedException();
+            }
+            return group.collection("horarios");
+        }
+
+        private void checkRead(SchoolCollection collection) {
+            checkOpen();
+            boolean allowed = switch (context.permission()) {
+                case LEER -> switch (collection) {
+                    case GRUPOS, ALUMNOS, REGISTROS, SUSPENSIONES, VINCULOS_TUTOR -> true;
+                    default -> false;
+                };
+                case MONITOREAR -> switch (collection) {
+                    case GRUPOS, ALUMNOS, REGISTROS, SUSPENSIONES, AUTORIZACIONES -> true;
+                    default -> false;
+                };
+                case EXPORTAR -> Set.of(SchoolCollection.GRUPOS, SchoolCollection.ALUMNOS, SchoolCollection.REGISTROS).contains(collection);
+                case IMPORTAR -> Set.of(SchoolCollection.GRUPOS, SchoolCollection.ALUMNOS, SchoolCollection.CLAVES_UNICAS).contains(collection);
+                case GESTIONAR_GRUPOS, GESTIONAR_HORARIOS -> Set.of(SchoolCollection.GRUPOS, SchoolCollection.ALUMNOS).contains(collection);
+                case GESTIONAR_ALUMNOS -> Set.of(SchoolCollection.ALUMNOS, SchoolCollection.GRUPOS,
+                        SchoolCollection.VINCULOS_TUTOR, SchoolCollection.CLAVES_UNICAS).contains(collection);
+                case GESTIONAR_AUTORIZACIONES -> Set.of(SchoolCollection.AUTORIZACIONES, SchoolCollection.GRUPOS,
+                        SchoolCollection.ALUMNOS, SchoolCollection.REGISTROS).contains(collection);
+                case GESTIONAR_SUSPENSIONES -> Set.of(SchoolCollection.SUSPENSIONES, SchoolCollection.ALUMNOS).contains(collection);
+                case GESTIONAR_MEMBRESIAS -> Set.of(SchoolCollection.MEMBRESIAS, SchoolCollection.GRUPOS).contains(collection);
+                case GESTIONAR_DISPOSITIVOS -> Set.of(SchoolCollection.DISPOSITIVOS, SchoolCollection.ASIGNACIONES_LECTOR,
+                        SchoolCollection.ALUMNOS).contains(collection);
+                case GESTIONAR_CONFIGURACION -> collection == SchoolCollection.CONFIGURACION;
+                case REGISTRAR_ASISTENCIA -> Set.of(SchoolCollection.ASIGNACIONES_LECTOR, SchoolCollection.ALUMNOS,
+                        SchoolCollection.DISPOSITIVOS, SchoolCollection.GRUPOS, SchoolCollection.REGISTROS, SchoolCollection.SUSPENSIONES,
+                        SchoolCollection.CONFIGURACION, SchoolCollection.AUTORIZACIONES, SchoolCollection.DEDUPLICACION).contains(collection);
+            };
+            if (!allowed) {
+                throw new SchoolAccessDeniedException();
+            }
+        }
+
+        private void checkWrite(SchoolCollection collection, Action action) {
+            checkOpen();
+            boolean allowed = switch (context.permission()) {
+                case IMPORTAR -> collection == SchoolCollection.CLAVES_UNICAS
+                        || action != Action.DELETE && Set.of(SchoolCollection.GRUPOS, SchoolCollection.ALUMNOS).contains(collection);
+                case GESTIONAR_GRUPOS -> action != Action.DELETE && collection == SchoolCollection.GRUPOS;
+                case GESTIONAR_ALUMNOS -> Set.of(SchoolCollection.ALUMNOS, SchoolCollection.VINCULOS_TUTOR,
+                        SchoolCollection.CLAVES_UNICAS).contains(collection)
+                        && (action != Action.DELETE || collection == SchoolCollection.CLAVES_UNICAS);
+                case GESTIONAR_AUTORIZACIONES -> action != Action.DELETE && collection == SchoolCollection.AUTORIZACIONES;
+                case GESTIONAR_SUSPENSIONES -> action != Action.DELETE && collection == SchoolCollection.SUSPENSIONES;
+                case GESTIONAR_MEMBRESIAS -> action != Action.DELETE && collection == SchoolCollection.MEMBRESIAS;
+                case GESTIONAR_DISPOSITIVOS -> action != Action.DELETE
+                        && Set.of(SchoolCollection.DISPOSITIVOS, SchoolCollection.ASIGNACIONES_LECTOR).contains(collection);
+                case GESTIONAR_CONFIGURACION -> action != Action.DELETE && collection == SchoolCollection.CONFIGURACION;
+                case REGISTRAR_ASISTENCIA -> action != Action.DELETE && collection == SchoolCollection.REGISTROS
+                        || action == Action.CREATE && collection == SchoolCollection.DEDUPLICACION;
+                default -> false;
+            };
+            if (!allowed) {
+                throw new SchoolAccessDeniedException();
+            }
+        }
+
+        private boolean visible(SchoolCollection collection, String id, Map<String, Object> data) {
+            if (hasSchoolWideScope()) {
+                return true;
+            }
+            return switch (scope.role()) {
+                case PERSONAL -> switch (collection) {
+                    case GRUPOS -> hasGroup(id);
+                    case ALUMNOS -> hasGroup(string(data, "idGrupo"));
+                    case REGISTROS, SUSPENSIONES -> hasStudent(string(data, "idAlumno"));
+                    case AUTORIZACIONES -> switch (String.valueOf(data.get("tipo"))) {
+                        case "ALUMNO" -> hasStudent(string(data, "idAlumno"));
+                        case "GRUPO" -> hasGroup(string(data, "idGrupo"));
+                        default -> false;
+                    };
+                    case CLAVES_UNICAS -> context.permission() == SchoolPermission.IMPORTAR
+                            && hasStudent(string(data, "idAlumno"));
+                    default -> false;
+                };
+                case TUTOR -> switch (collection) {
+                    case ALUMNOS -> hasStudent(id);
+                    case REGISTROS -> hasStudent(string(data, "idAlumno"));
+                    case VINCULOS_TUTOR -> context.actorId().equals(data.get("uid")) && Boolean.TRUE.equals(data.get("activo"));
+                    default -> false;
+                };
+                case DISPOSITIVO -> switch (collection) {
+                    case GRUPOS -> deviceHasGroup(id);
+                    case ALUMNOS -> hasStudent(id);
+                    case REGISTROS, SUSPENSIONES -> hasStudent(string(data, "idAlumno"));
+                    case AUTORIZACIONES -> Boolean.TRUE.equals(data.get("activo"))
+                            && ("GENERAL".equals(data.get("tipo"))
+                                || hasStudent(string(data, "idAlumno"))
+                                || deviceHasGroup(string(data, "idGrupo")));
+                    case DISPOSITIVOS -> context.actorId().equals(id);
+                    case ASIGNACIONES_LECTOR -> context.actorId().equals(data.get("idDispositivo"))
+                            && id.startsWith(context.actorId() + ":");
+                    case DEDUPLICACION -> id.startsWith(context.actorId() + ":");
+                    case CONFIGURACION -> "operacion".equals(id);
+                    default -> false;
+                };
+                default -> false;
+            };
+        }
+
+        private boolean activeAssociation(SchoolCollection association, String actorField, String idAlumno) {
+            var ref = collection(association);
+            var query = ref.whereEqualTo(actorField, context.actorId()).whereEqualTo("idAlumno", idAlumno);
+            return !search(ref, query, (id, data) -> context.actorId().equals(data.get(actorField))
+                    && idAlumno.equals(data.get("idAlumno")) && Boolean.TRUE.equals(data.get("activo"))).isEmpty();
+        }
+
+        private boolean deviceHasGroup(String idGrupo) {
+            if (idGrupo == null) {
+                return false;
+            }
+            var ref = collection(SchoolCollection.ASIGNACIONES_LECTOR);
+            var assignments = search(ref, ref.whereEqualTo("idDispositivo", context.actorId()),
+                    (id, data) -> context.actorId().equals(data.get("idDispositivo")) && Boolean.TRUE.equals(data.get("activo")));
+            return assignments.values().stream().map(data -> string(data, "idAlumno")).filter(Objects::nonNull)
+                    .map(id -> read(document(SchoolCollection.ALUMNOS, id)))
+                    .flatMap(Optional::stream).anyMatch(student -> idGrupo.equals(student.get("idGrupo")));
+        }
+
+        private void mutate(SchoolCollection collection, String id, Map<String, Object> data, Action action) {
+            checkWrite(collection, action);
+            var ref = document(collection, id);
+            var previous = read(ref);
+            if (action == Action.CREATE ? previous.isPresent()
+                    : previous.isEmpty() || !visible(collection, id, previous.orElseThrow())) {
+                throw new SchoolAccessDeniedException();
+            }
+            if (action != Action.DELETE) {
+                data = copy(data);
+                if (!visible(collection, id, data)) {
+                    throw new SchoolAccessDeniedException();
+                }
+                rejectExternalValues(data);
+                checkReferences(collection, id, action, previous, data);
+            }
+            stage(ref, action, data);
+        }
+
+        private void checkReferences(SchoolCollection collection, String id, Action action,
+                                     Optional<Map<String, Object>> previous, Map<String, Object> data) {
+            switch (collection) {
+                case ALUMNOS -> requireReference(SchoolCollection.GRUPOS, data, "idGrupo");
+                case SUSPENSIONES, VINCULOS_TUTOR, ASIGNACIONES_LECTOR, CLAVES_UNICAS ->
+                        requireReference(SchoolCollection.ALUMNOS, data, "idAlumno");
+                case REGISTROS -> {
+                    var student = requireReference(SchoolCollection.ALUMNOS, data, "idAlumno");
+                    requireReference(SchoolCollection.DISPOSITIVOS, data, "idDispositivo");
+                    requireReference(SchoolCollection.GRUPOS, data, "idGrupo");
+                    if (action == Action.CREATE && !Objects.equals(student.get("idGrupo"), data.get("idGrupo"))) {
+                        throw new SchoolAccessDeniedException();
+                    }
+                    checkAttendanceDevices(action, previous, data);
+                    verifyOptionalReference(SchoolCollection.AUTORIZACIONES, data, "idAutorizacion");
+                    verifyOptionalReference(SchoolCollection.AUTORIZACIONES, data, "idAutorizacionEntrada");
+                }
+                case AUTORIZACIONES -> {
+                    verifyOptionalReference(SchoolCollection.ALUMNOS, data, "idAlumno");
+                    verifyOptionalReference(SchoolCollection.GRUPOS, data, "idGrupo");
+                    verifyOptionalReference(SchoolCollection.REGISTROS, data, "idRegistro");
+                    if ((data.get("idAlumno") != null && !hasStudent(string(data, "idAlumno")))
+                            || (data.get("idGrupo") != null && !hasGroup(string(data, "idGrupo")))) {
+                        throw new SchoolAccessDeniedException();
+                    }
+                    if (data.get("idRegistro") != null) {
+                        var linked = read(document(SchoolCollection.REGISTROS, string(data, "idRegistro"))).orElseThrow();
+                        if (!hasStudent(string(linked, "idAlumno"))) {
+                            throw new SchoolAccessDeniedException();
+                        }
+                    }
+                }
+                case DEDUPLICACION -> {
+                    if (!id.startsWith(context.actorId() + ":")) {
+                        throw new SchoolAccessDeniedException();
+                    }
+                    verifyOptionalReference(SchoolCollection.REGISTROS, data, "idRegistro");
+                }
+                default -> { }
+            }
+            if (collection == SchoolCollection.ASIGNACIONES_LECTOR) {
+                requireReference(SchoolCollection.DISPOSITIVOS, data, "idDispositivo");
+            }
+        }
+
+        private void checkAttendanceDevices(Action action, Optional<Map<String, Object>> previous,
+                                            Map<String, Object> data) {
+            if (action == Action.CREATE) {
+                if (!context.actorId().equals(data.get("idDispositivo")) || data.get("idDispositivoSalida") != null) {
+                    throw new SchoolAccessDeniedException();
+                }
+                return;
+            }
+            var entry = previous.orElseThrow(SchoolAccessDeniedException::new);
+            if (!context.actorId().equals(data.get("idDispositivoSalida"))
+                    || !Objects.equals(entry.get("idDispositivo"), data.get("idDispositivo"))
+                    || !Objects.equals(entry.get("idAlumno"), data.get("idAlumno"))
+                    || !Objects.equals(entry.get("idGrupo"), data.get("idGrupo"))
+                    || !Objects.equals(entry.get("fechaHoraEntrada"), data.get("fechaHoraEntrada"))
+                    || !Objects.equals(entry.get("idAutorizacionEntrada"), data.get("idAutorizacionEntrada"))) {
+                throw new SchoolAccessDeniedException();
+            }
+            requireReference(SchoolCollection.DISPOSITIVOS, data, "idDispositivoSalida");
+        }
+
+        private void verifyOptionalReference(SchoolCollection related, Map<String, Object> data, String key) {
+            if (data.get(key) != null) {
+                requireReference(related, data, key);
+            }
+        }
+
+        private Map<String, Object> requireReference(SchoolCollection related, Map<String, Object> data, String key) {
+            String id = string(data, key);
+            if (id == null) {
+                throw new SchoolAccessDeniedException();
+            }
+            return read(document(related, id)).orElseThrow(SchoolAccessDeniedException::new);
+        }
+
+        private static void rejectExternalValues(Object value) {
+            if (value instanceof DocumentReference) {
+                throw new IllegalArgumentException("Las referencias deben usar un identificador escolar local.");
+            }
+            if (value instanceof Map<?, ?> map) {
+                if (map.containsKey("escuelaId") || map.containsKey("idEscuela")) {
+                    throw new IllegalArgumentException("El ámbito escolar se obtiene del contexto autorizado.");
+                }
+                map.values().forEach(Session::rejectExternalValues);
+            } else if (value instanceof Iterable<?> values) {
+                values.forEach(Session::rejectExternalValues);
+            } else if (value instanceof Object[] array) {
+                for (Object item : array) {
+                    rejectExternalValues(item);
+                }
+            } else if (value != null && !(value instanceof String) && !(value instanceof Boolean)
+                    && !(value instanceof Number) && !(value instanceof com.google.cloud.Timestamp)
+                    && !(value instanceof java.util.Date) && !(value instanceof byte[])) {
+                throw new IllegalArgumentException("Valor de documento no permitido.");
+            }
+        }
+
+        private interface Filter {
+            boolean test(String id, Map<String, Object> data);
+        }
+
+        private Map<String, Map<String, Object>> search(CollectionReference collection, Query query, Filter filter) {
+            var result = new LinkedHashMap<String, Map<String, Object>>();
+            for (DocumentSnapshot snapshot : SchoolAccess.await(tx.get(query)).getDocuments()) {
+                if (!pending.containsKey(snapshot.getReference()) && filter.test(snapshot.getId(), snapshot.getData())) {
+                    result.put(snapshot.getId(), copy(snapshot.getData()));
+                }
+            }
+            for (var entry : pending.entrySet()) {
+                var ref = entry.getKey();
+                Mutation mutation = entry.getValue();
+                if (ref.getParent().equals(collection) && mutation.action() != Action.DELETE
+                        && filter.test(ref.getId(), mutation.data())) {
+                    result.put(ref.getId(), copy(mutation.data()));
+                }
+            }
+            return Collections.unmodifiableMap(result);
+        }
+
+        private Optional<Map<String, Object>> read(DocumentReference ref) {
+            var changed = pending.get(ref);
+            if (changed != null) {
+                return changed.action() == Action.DELETE ? Optional.empty() : Optional.of(copy(changed.data()));
+            }
+            var snapshot = SchoolAccess.await(tx.get(ref));
+            return snapshot.exists() ? Optional.of(copy(snapshot.getData())) : Optional.empty();
+        }
+
+        private static Map<String, Object> copy(Map<String, Object> data) {
+            var snapshot = new LinkedHashMap<String, Object>();
+            data.forEach((key, value) -> snapshot.put(key, copyValue(value)));
+            return Collections.unmodifiableMap(snapshot);
+        }
+
+        private static Object copyValue(Object value) {
+            if (value instanceof Map<?, ?> map) {
+                var snapshot = new LinkedHashMap<String, Object>();
+                map.forEach((key, element) -> {
+                    if (!(key instanceof String field)) {
+                        throw new IllegalArgumentException("Nombre de campo no permitido.");
+                    }
+                    snapshot.put(field, copyValue(element));
+                });
+                return Collections.unmodifiableMap(snapshot);
+            }
+            if (value instanceof Iterable<?> values) {
+                var snapshot = new ArrayList<>();
+                values.forEach(element -> snapshot.add(copyValue(element)));
+                return Collections.unmodifiableList(snapshot);
+            }
+            if (value instanceof Object[] array) {
+                var snapshot = new ArrayList<>(array.length);
+                for (Object element : array) {
+                    snapshot.add(copyValue(element));
+                }
+                return Collections.unmodifiableList(snapshot);
+            }
+            if (value instanceof Date date) {
+                return new Date(date.getTime());
+            }
+            if (value instanceof byte[] bytes) {
+                return bytes.clone();
+            }
+            return value;
+        }
+
+        private void stage(DocumentReference ref, Action action, Map<String, Object> data) {
+            var previous = pending.get(ref);
+            if (previous != null && previous.action() == Action.CREATE) {
+                if (action == Action.DELETE) {
+                    pending.remove(ref);
+                    return;
+                }
+                action = Action.CREATE;
+            }
+            pending.put(ref, new Mutation(action, copy(data)));
+        }
+
+        private void flush() {
+            pending.forEach((ref, mutation) -> {
+                switch (mutation.action()) {
+                    case CREATE -> tx.create(ref, mutation.data());
+                    case SET -> tx.set(ref, mutation.data());
+                    case DELETE -> tx.delete(ref);
+                }
+            });
+        }
+
+        private void checkOpen() {
+            if (!open) {
+                throw new IllegalStateException("La sesión escolar ya terminó.");
+            }
+        }
+
+        private CollectionReference collection(SchoolCollection collection) {
+            return school.collection(collection.path());
+        }
+
+        private DocumentReference document(SchoolCollection collection, String id) {
+            return collection(collection).document(SchoolPrincipal.documentId(id));
+        }
+
+        private static String string(Map<String, Object> data, String field) {
+            return data.get(field) instanceof String value ? value : null;
+        }
+    }
+}
+

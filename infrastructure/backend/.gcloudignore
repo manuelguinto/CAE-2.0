@@ -1,0 +1,12 @@
+target/
+.git/
+.env
+.env.*
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+*-service-account.json
+secrets/
+credentials/

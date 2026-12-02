@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seguimiento de misión · CAE 2.0</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #112848;
+      --ink: #172d48;
+      --muted: #4e6079;
+      --line: #dbe5ef;
+      --wash: #f5f8fc;
+      --sky: #53b5ed;
+      font: 100%/1.55 system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: white; }
+    .shell { width: min(76rem, calc(100% - 2rem)); margin-inline: auto; }
+    header { color: white; background: var(--navy); }
+    header .shell { padding-block: 1.15rem; }
+    .brand { margin: 0; font-size: 1.1rem; font-weight: 700; }
+    main { padding-block: 2rem 3rem; }
+    h1, h2, h3, p, ul, ol, dl { margin-top: 0; }
+    h1 { margin-bottom: .7rem; font-size: clamp(1.65rem, 4vw, 2.65rem); line-height: 1.13; }
+    h2 { font-size: 1.25rem; line-height: 1.23; }
+    h3 { font-size: 1rem; line-height: 1.3; }
+    a { color: #10558b; text-underline-offset: .17em; }
+    button {
+      padding: .4rem .8rem;
+      border: 1px solid #9fbbd2;
+      border-radius: .4rem;
+      background: white;
+      color: var(--navy);
+      font: inherit;
+      cursor: pointer;
+    }
+    :focus-visible { outline: 3px solid #246fba; outline-offset: 3px; }
+    main a:hover { text-decoration-thickness: .16em; }
+    .muted, dt { color: var(--muted); }
+    .panel, .card {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      border: 1px solid var(--line);
+      border-radius: .85rem;
+      padding: 1rem;
+    }
+    .panel { margin-block: 1rem; }
+    .hero { background: var(--wash); padding: clamp(1rem, 3vw, 1.8rem); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+      gap: .8rem;
+    }
+    .card { background: white; }
+    .card > :last-child, .panel > :last-child, dd:last-child { margin-bottom: 0; }
+    .row { display: flex; gap: .5rem 1rem; flex-wrap: wrap; align-items: center; }
+    dl { margin-bottom: 0; }
+    dt { font-size: .875rem; font-weight: 650; }
+    dd { margin: 0 0 .65rem; }
+    .pill {
+      display: inline-block;
+      width: fit-content;
+      padding: .18rem .62rem;
+      border-radius: 1rem;
+      background: #eef0f4;
+      color: #36445b;
+      font-size: .875rem;
+      font-weight: 700;
+    }
+    .working { background: #dfedff; color: #124778; }
+    .done { background: #dcefe5; color: #145c3d; }
+    .warning { background: #fff0ce; color: #6f420c; }
+    .error { background: #fbe3e6; color: #872438; }
+    progress {
+      display: block;
+      width: 100%;
+      height: .8rem;
+      margin-block: .65rem .8rem;
+      overflow: hidden;
+      border: 0;
+      border-radius: 1rem;
+      appearance: none;
+      background: #dce8f4;
+      accent-color: var(--sky);
+    }
+    progress::-webkit-progress-bar { background: #dce8f4; }
+    progress::-webkit-progress-value { background: var(--sky); }
+    progress::-moz-progress-bar { background: var(--sky); }
+    .progress-label { font-size: 1.15rem; font-weight: 700; }
+    .refresh { color: var(--muted); font-size: .9rem; margin: 0; }
+    .list { margin: 0; padding-left: 1.25rem; }
+    .list li + li { margin-top: .25rem; }
+
+    .original { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+    .timeline { margin: 0 0 0 .4rem; padding: 0 0 0 1.25rem; border-left: 2px solid #bfd8eb; list-style: none; }
+    .timeline > li { position: relative; padding-bottom: 1rem; }
+    .timeline > li::before {
+      content: '';
+      position: absolute;
+      top: .43rem;
+      left: -1.62rem;
+      width: .65rem;
+      height: .65rem;
+      border-radius: 50%;
+      background: #237bb8;
+    }
+    .timeline > li:last-child { padding-bottom: 0; }
+    .timeline article { background: var(--wash); }
+    .timeline h3 { margin-bottom: .4rem; }
+    .review-section + .review-section { margin-top: 1.25rem; }
+    .review-section h3 { margin-bottom: .4rem; }
+    .review-steps { padding-left: 1.4rem; }
+    .review-steps > li + li { margin-top: .9rem; }
+    .review-steps > li > p { margin-bottom: .35rem; }
+    .review-command {
+      margin: .5rem 0;
+      padding: .65rem;
+      border-radius: .4rem;
+      background: var(--wash);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      user-select: text;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <p class="brand">CAE 2.0 · Control de Asistencia Escolar</p>
+    </div>
+  </header>
+  <main class="shell">
+    <p><a href="index.html">Panel de misiones</a></p>
+    <section class="panel hero" aria-labelledby="title">
+      <p class="muted" id="mission-id"></p>
+      <h1 id="title">Seguimiento de misión</h1>
+      <div id="state"></div>
+    </section>
+    <section class="panel" id="review" aria-labelledby="review-title" hidden>
+      <h2 id="review-title">Resumen y cómo probar</h2>
+      <div class="review-section">
+        <h3>Qué pedí</h3>
+        <p id="review-request"></p>
+        <div id="review-record"></div>
+      </div>
+      <div class="review-section">
+        <h3>Qué está listo</h3>
+        <div class="grid" id="review-ready"></div>
+      </div>
+      <div class="review-section">
+        <h3>Cómo probarlo</h3>
+        <div id="review-steps"></div>
+      </div>
+      <div class="review-section">
+        <h3>Decisiones que requieren mi atención</h3>
+        <div class="grid" id="review-decisions"></div>
+      </div>
+      <div class="review-section">
+        <h3>Pendientes de validación</h3>
+        <div class="grid" id="review-validation"></div>
+      </div>
+    </section>
+    <section class="panel" id="mission-progress" aria-labelledby="progress-title" hidden>
+      <h2 id="progress-title">Avance de la misión</h2>
+      <div id="progress"></div>
+      <p id="dates" class="muted"></p>
+      <div class="row">
+        <p id="refresh-message" class="refresh" role="status"></p>
+        <button id="refresh-toggle" type="button" hidden></button>
+      </div>
+    </section>
+    <noscript><p>Activa JavaScript en el navegador para consultar el seguimiento local.</p></noscript>
+    <p id="preview" hidden>Completa los datos de la plantilla para consultar una misión.</p>
+    <div id="mission-details" hidden>
+      <section class="panel" aria-labelledby="summary-title">
+        <h2 id="summary-title">Resumen ejecutivo</h2>
+        <p id="summary"></p>
+        <div id="scope"></div>
+        <details>
+          <summary>Requerimiento original</summary>
+          <pre class="original" id="original"></pre>
+        </details>
+      </section>
+      <section class="panel" aria-labelledby="narrative-title">
+        <h2 id="narrative-title">Situación de la misión</h2>
+        <div id="narrative"></div>
+      </section>
+      <section class="panel" aria-labelledby="timing-title">
+        <h2 id="timing-title">Tiempos</h2>
+        <div class="grid" id="times"></div>
+      </section>
+      <section class="panel" aria-labelledby="activity-title">
+        <h2 id="activity-title">Actividades</h2>
+        <h3>En curso y en revisión</h3>
+        <div class="grid" id="activities-current"></div>
+        <h3>Pendientes, bloqueadas o interrumpidas</h3>
+        <div class="grid" id="activities-pending"></div>
+        <h3>Completadas</h3>
+        <div class="grid" id="activities-done"></div>
+      </section>
+      <section class="panel" aria-labelledby="agents-title">
+        <h2 id="agents-title">Agentes participantes</h2>
+        <div class="grid" id="agents"></div>
+      </section>
+      <section class="panel" aria-labelledby="criteria-title">
+        <h2 id="criteria-title">Criterios de aceptación</h2>
+        <div id="criteria"></div>
+      </section>
+      <section class="panel" aria-labelledby="risks-title">
+        <h2 id="risks-title">Riesgos, errores, limitaciones y bloqueos</h2>
+        <div class="grid" id="risks"></div>
+      </section>
+      <section class="panel" aria-labelledby="results-title">
+        <h2 id="results-title">Resultados y evidencias</h2>
+        <div class="grid" id="results"></div>
+      </section>
+      <section class="panel" aria-labelledby="events-title">
+        <h2 id="events-title">Cronología de actividades y eventos</h2>
+        <div id="events"></div>
+      </section>
+      <section class="panel" aria-labelledby="documents-title">
+        <h2 id="documents-title">Documentos de la misión</h2>
+        <div id="documents"></div>
+      </section>
+    </div>
+  </main>
+  <!-- Sustituir el marcador entre comillas por JSON válido. Codificar cada < como \u003C antes de insertar.
+       Publicar únicamente los datos autorizados. Mantener los valores como texto y validar los enlaces de revisión. -->
+  <script type="application/json" id="mission-data">{"id":"CAE-006","name":"Operación autónoma y seguimiento visual","state":"Completado","progress":100,"terminal":true,"startedAt":"2026-11-30T00:39:37-06:00","updatedAt":"2026-11-30T00:56:24.362-06:00","endedAt":"2026-11-30T00:56:24.362-06:00","summary":"El proyecto cuenta con reglas para coordinar misiones y con páginas locales para consultar responsables, avances, pruebas y resultados.","originalRequest":"Actúa como el agente orquestador principal de CAE 2.0.\n\nActualiza AGENTS.md y management/WORKFLOW.md para incorporar un protocolo obligatorio de operación autónoma del agente orquestador y un sistema de seguimiento visual de misiones mediante archivos HTML.\n\nConserva todas las reglas, responsabilidades y restricciones existentes.\n\n# Protocolo de operación autónoma del orquestador\n\n## 1. Recepción de requerimientos\n\nEl Product Owner podrá proporcionar requerimientos funcionales, técnicos, solicitudes de mejora, correcciones de errores o necesidades de infraestructura mediante lenguaje natural.\n\nNo será responsabilidad del Product Owner:\n\n- Elaborar prompts especializados.\n- Seleccionar agentes.\n- Descomponer requerimientos en tareas.\n- Definir la secuencia de ejecución.\n- Coordinar dependencias.\n- Solicitar documentación.\n- Solicitar pruebas.\n- Solicitar reportes.\n- Solicitar archivos de seguimiento visual.\n- Solicitar actualizaciones de progreso.\n\nEstas responsabilidades pertenecen al orquestador.\n\n## 2. Análisis de requerimientos\n\nAnte cada solicitud, el orquestador deberá:\n\n- Identificar el objetivo.\n- Clasificar el requerimiento.\n- Analizar el contexto existente.\n- Consultar la documentación y código relevante.\n- Identificar reglas de negocio.\n- Determinar los componentes afectados.\n- Identificar dependencias.\n- Establecer criterios de aceptación.\n- Evaluar riesgos.\n- Identificar decisiones pendientes.\n\nSi el requerimiento contiene ambigüedades que afecten significativamente su implementación, deberá solicitar aclaraciones al Product Owner.\n\nNo deberá solicitar aclaraciones innecesarias sobre decisiones técnicas que puedan resolverse utilizando los estándares del proyecto.\n\n## 3. Planificación automática\n\nEl orquestador deberá:\n\n- Generar un identificador único para la misión.\n- Registrar el requerimiento original.\n- Descomponer el requerimiento en tareas.\n- Seleccionar los agentes especializados necesarios.\n- Establecer dependencias entre tareas.\n- Determinar qué actividades pueden ejecutarse en paralelo.\n- Identificar los archivos que podrán modificar los agentes.\n- Establecer criterios de aceptación por tarea.\n- Registrar el plan de ejecución.\n- Estimar la duración inicial de la misión.\n- Definir los hitos de progreso.\n- Asignar una ponderación a las actividades según su complejidad.\n- Generar el archivo HTML inicial de seguimiento antes de comenzar la implementación.\n\nNo deberá utilizar todos los agentes indiscriminadamente.\n\n## 4. Delegación\n\nEl orquestador será responsable de:\n\n- Invocar agentes mediante las herramientas nativas de Codex.\n- Seleccionar los perfiles especializados correspondientes.\n- Elaborar las instrucciones individuales de cada agente.\n- Proporcionar el contexto necesario.\n- Respetar los límites de concurrencia.\n- Evitar modificaciones simultáneas incompatibles.\n- Supervisar el avance.\n- Gestionar dependencias.\n- Recibir y evaluar los resultados.\n- Registrar el estado de cada agente.\n- Actualizar el seguimiento visual conforme existan avances verificables.\n\nLos agentes especializados no deberán delegar tareas a otros agentes.\n\n## 5. Ejecución autónoma\n\nUna vez comprendido el requerimiento, el orquestador deberá continuar con su planificación, delegación, implementación, validación y documentación sin solicitar autorización para cada actividad rutinaria permitida.\n\nNo deberá detenerse después de presentar un plan, salvo que exista una decisión pendiente, una restricción de seguridad o una autorización obligatoria.\n\nCuando el Product Owner solicite exclusivamente análisis, diseño o una propuesta, no deberá iniciar la implementación.\n\n## 6. Control de calidad\n\nAntes de considerar completado un requerimiento, el orquestador deberá:\n\n- Revisar los resultados de los agentes.\n- Verificar los criterios de aceptación.\n- Solicitar las pruebas correspondientes.\n- Coordinar la revisión de seguridad cuando aplique.\n- Verificar la integración entre componentes.\n- Gestionar la corrección de errores detectados.\n- Confirmar la actualización de la documentación.\n- Identificar pruebas pendientes que requieran intervención humana.\n\nNo deberá declarar como exitosa una prueba que no haya sido ejecutada.\n\n## 7. Autorizaciones obligatorias\n\nEl orquestador deberá solicitar autorización expresa antes de:\n\n- Modificar CAE 1.0.\n- Acceder a información sensible fuera del alcance autorizado.\n- Migrar datos personales o biométricos.\n- Crear recursos de Google Cloud.\n- Realizar despliegues.\n- Ejecutar operaciones destructivas.\n- Modificar contratos REST existentes cuando puedan afectar consumidores.\n- Realizar cambios incompatibles en estructuras de datos.\n- Utilizar servicios externos de inteligencia artificial.\n- Ejecutar commits o push, mientras no exista una política específica que los autorice.\n- Modificar configuraciones globales.\n- Ampliar permisos del entorno de ejecución.\n\nLa autonomía no deberá interpretarse como autorización para ignorar restricciones de seguridad.\n\nCAE 1.0 deberá permanecer protegido contra modificaciones.\n\n## 8. Gestión del conocimiento\n\nEl orquestador deberá mantener actualizados, cuando corresponda:\n\n- BACKLOG.md\n- ROADMAP.md\n- DECISIONS.md\n- CHANGELOG.md\n- Documentación de arquitectura.\n- Contratos de servicios.\n- Reglas de negocio.\n- Manuales funcionales.\n- Documentación técnica.\n- Documentación de pruebas.\n\nLos documentos del proyecto deberán permitir recuperar el contexto de trabajo desde nuevas sesiones.\n\n## 9. Gestión de tareas y reportes\n\nAplica la política de persistencia existente.\n\nRegistra las instrucciones de cada misión en:\n\nmanagement/tasks/CAE-NNN-TASK.md\n\nGenera el reporte consolidado en:\n\nmanagement/reports/CAE-NNN-REPORT.md\n\nGenera el seguimiento visual de la misión en:\n\nmanagement/status/CAE-NNN-STATUS.html\n\nIncluye evidencias, agentes participantes, archivos afectados, pruebas, decisiones, riesgos, limitaciones y estado final.\n\nLa salida de terminal deberá ser breve e indicar las rutas de los entregables.\n\n## 10. Principio de interacción con el Product Owner\n\nEl Product Owner deberá poder interactuar con el sistema mediante requerimientos sencillos expresados en lenguaje natural.\n\nEl orquestador será responsable de convertir esos requerimientos en actividades ejecutables por los agentes especializados.\n\nNo deberá exigir que el Product Owner conozca los perfiles TOML, herramientas de delegación, estructura de prompts o mecanismos internos de coordinación.\n\nEl orquestador deberá actuar como punto único de comunicación entre el Product Owner y el equipo de agentes.\n\n# Protocolo obligatorio de seguimiento visual de misiones\n\n## 11. Generación inicial del seguimiento HTML\n\nAntes de iniciar la ejecución de cada misión, el orquestador deberá generar un archivo HTML de seguimiento.\n\nUbicación:\n\nmanagement/status/CAE-NNN-STATUS.html\n\nEl archivo deberá contener inicialmente:\n\n- Identificador de la misión.\n- Nombre de la misión.\n- Requerimiento original del Product Owner.\n- Resumen ejecutivo.\n- Objetivo.\n- Alcance.\n- Explicación en lenguaje natural de lo que se realizará.\n- Plan de trabajo.\n- Actividades previstas.\n- Agentes seleccionados.\n- Responsabilidades de cada agente.\n- Dependencias entre actividades.\n- Criterios de aceptación.\n- Riesgos identificados.\n- Fecha y hora de inicio.\n- Duración inicial estimada.\n- Hora estimada de finalización.\n- Porcentaje inicial de progreso.\n- Estado general de la misión.\n\nEl resumen deberá estar redactado en español, utilizando lenguaje natural, claro, comprensible y orientado al Product Owner.\n\nNo deberá limitarse a presentar comandos, nombres de archivos o detalles técnicos sin explicar su propósito.\n\nEl archivo HTML deberá existir antes de comenzar la delegación o implementación de la misión.\n\nUna vez generado, el orquestador deberá mostrar brevemente su ubicación en la terminal y continuar trabajando sin esperar una autorización adicional, salvo que las reglas de seguridad lo requieran.\n\n## 12. Actualización del progreso\n\nEl orquestador deberá mantener actualizado el archivo HTML durante la ejecución de la misión.\n\nLos hitos obligatorios de actualización serán:\n\n- 0%: misión registrada y planificación inicial.\n- 20%: primer hito verificable completado.\n- 40%: segundo hito verificable completado.\n- 60%: tercer hito verificable completado.\n- 80%: cuarto hito verificable completado.\n- 100%: misión completada y criterios de aceptación satisfechos.\n\nEl orquestador deberá adaptar los hitos a la naturaleza de cada requerimiento.\n\nNo todas las misiones tendrán las mismas fases.\n\nEl porcentaje deberá calcularse a partir de actividades verificables y ponderadas según su complejidad.\n\nLa suma de las ponderaciones deberá representar el 100% del trabajo planificado.\n\nNo deberá calcularse el progreso únicamente a partir del tiempo transcurrido ni de la cantidad de agentes invocados.\n\nSi varias actividades terminan simultáneamente y se superan varios hitos, registra los hitos alcanzados con las evidencias disponibles, sin inventar tiempos intermedios.\n\nAdemás de las actualizaciones por porcentaje, el archivo deberá actualizarse cuando ocurra alguno de los siguientes eventos:\n\n- Inicio de una actividad relevante.\n- Finalización de una actividad relevante.\n- Inicio de un agente.\n- Finalización de un agente.\n- Error relevante.\n- Bloqueo.\n- Solicitud de autorización.\n- Cambio significativo en la estimación de tiempo.\n- Cambio de alcance.\n- Replanificación.\n- Finalización de la misión.\n\nNo deberá inventar avances para cumplir con los porcentajes establecidos.\n\n## 13. Información de seguimiento\n\nEl archivo HTML deberá mostrar permanentemente:\n\n### Información general\n\n- Identificador de la misión.\n- Nombre.\n- Estado general.\n- Porcentaje de avance.\n- Barra visual de progreso.\n- Fecha y hora de inicio.\n- Fecha y hora de última actualización.\n\n### Información de tiempos\n\n- Duración inicial estimada.\n- Tiempo transcurrido.\n- Tiempo restante estimado.\n- Hora estimada de finalización.\n- Duración real al finalizar.\n- Nivel de incertidumbre de la estimación.\n\n### Actividades\n\nPara cada actividad deberá mostrar:\n\n- Identificador.\n- Nombre.\n- Descripción en lenguaje natural.\n- Agente responsable.\n- Dependencias.\n- Ponderación.\n- Estado.\n- Fecha y hora de inicio, cuando esté disponible.\n- Fecha y hora de finalización, cuando esté disponible.\n- Resultado obtenido.\n- Errores o bloqueos, cuando existan.\n\n### Agentes\n\nPara cada agente participante deberá mostrar:\n\n- Nombre del perfil.\n- Especialización.\n- Identificador de instancia, cuando esté disponible.\n- Actividad asignada.\n- Estado actual.\n- Resultado resumido.\n- Tiempo de ejecución, cuando esté disponible.\n\n### Resumen narrativo\n\nDeberá incluir secciones que respondan claramente:\n\n- ¿Qué se está realizando?\n- ¿Qué se ha completado?\n- ¿En qué está trabajando el equipo actualmente?\n- ¿Qué actividades faltan?\n- ¿Qué sucederá después?\n- ¿Existen errores o bloqueos?\n- ¿Se requiere alguna decisión del Product Owner?\n- ¿Cuándo se estima que terminará la misión?\n\nLas respuestas deberán actualizarse conforme avance la ejecución.\n\n## 14. Estimación de tiempos\n\nEl orquestador deberá proporcionar una estimación inicial de duración basada en:\n\n- Complejidad del requerimiento.\n- Cantidad de actividades.\n- Dependencias.\n- Agentes involucrados.\n- Capacidad de ejecución paralela.\n- Pruebas necesarias.\n- Riesgos conocidos.\n- Experiencia histórica disponible en los reportes del proyecto.\n\nLa estimación deberá recalcularse conforme se obtengan resultados reales.\n\nPreferentemente deberá expresarse mediante rangos de tiempo.\n\nPor ejemplo:\n\n- Duración estimada: 15 a 20 minutos.\n- Tiempo transcurrido: 8 minutos.\n- Tiempo restante estimado: 7 a 12 minutos.\n- Finalización estimada: 10:45 a 10:50.\n\nCuando no exista información suficiente para estimar el tiempo, deberá indicar:\n\nEstimación pendiente de información suficiente.\n\nNo deberá presentar estimaciones como compromisos garantizados.\n\nCuando la misión esté bloqueada por una autorización, dependencia o decisión humana, deberá indicar que la estimación está suspendida o sujeta a la resolución del bloqueo.\n\n## 15. Estados de seguimiento\n\nUtiliza los siguientes estados para las misiones y actividades, según corresponda:\n\n- Pendiente.\n- Analizando.\n- Planificando.\n- En ejecución.\n- En revisión.\n- En pruebas.\n- En documentación.\n- Esperando autorización.\n- Bloqueado.\n- Completado.\n- Completado con observaciones.\n- Fallido.\n- Cancelado.\n\nUtiliza indicadores visuales consistentes:\n\n- Gris: pendiente.\n- Azul: en ejecución.\n- Verde: completado.\n- Amarillo o naranja: advertencia, revisión o autorización pendiente.\n- Rojo: error, bloqueo o fallo.\n\nNo deberá marcarse una misión como completada únicamente porque los agentes hayan terminado.\n\nEl estado final deberá depender del cumplimiento de los criterios de aceptación.\n\n## 16. Diseño visual del HTML\n\nEl seguimiento visual deberá utilizar una identidad gráfica profesional correspondiente a CAE 2.0 – Control de Asistencia Escolar.\n\nCaracterísticas:\n\n- Diseño moderno y limpio.\n- Azul marino como color principal.\n- Blanco como fondo predominante.\n- Azul claro para indicadores de progreso.\n- Colores semánticos para los estados.\n- Tipografía legible.\n- Diseño responsivo.\n- Tarjetas de información.\n- Barra de progreso destacada.\n- Indicadores de tiempo.\n- Línea de tiempo de actividades.\n- Tabla o tarjetas de agentes participantes.\n- Sección de actividades completadas.\n- Sección de actividades en ejecución.\n- Sección de actividades pendientes.\n- Sección de riesgos y bloqueos.\n- Resumen ejecutivo en lenguaje natural.\n- Historial de eventos relevantes.\n- Enlaces a los documentos relacionados con la misión.\n\nUtiliza el logotipo oficial de CAE 2.0 cuando exista un recurso local disponible.\n\nNo inventes ni descargues un logotipo externo.\n\nEl diseño deberá ser consistente entre todas las misiones.\n\n## 17. Actualización automática en el navegador\n\nLos archivos HTML deberán poder abrirse directamente desde el sistema de archivos mediante un navegador web.\n\nNo deberán requerir:\n\n- Servidores web.\n- Instalación de dependencias.\n- Conexión a internet.\n- Servicios de terceros.\n- Despliegues.\n- Recursos de Google Cloud.\n\nUtiliza HTML, CSS y JavaScript nativos cuando sea necesario.\n\nImplementa un mecanismo de recarga automática del documento cada 10 segundos mientras la misión esté activa.\n\nLa recarga deberá permitir visualizar las actualizaciones realizadas por el orquestador sobre el archivo HTML.\n\nEl mecanismo deberá funcionar al abrir el archivo mediante el protocolo local file://, sin depender de solicitudes fetch a archivos locales.\n\nIncluye un indicador visible de actualización automática y la fecha y hora de la última actualización real.\n\nSi es viable, incluye un control para pausar y reanudar la recarga automática.\n\nCuando la misión alcance un estado terminal, deshabilita la recarga automática.\n\nLa recarga del navegador no deberá simular avances ni modificar el porcentaje registrado.\n\nEl orquestador será responsable de actualizar los datos reales del archivo.\n\nNo crees procesos en segundo plano ni servicios adicionales exclusivamente para simular seguimiento en tiempo real.\n\n## 18. Panel general de misiones\n\nCrea un archivo HTML principal en:\n\nmanagement/status/index.html\n\nEste archivo funcionará como centro de seguimiento de las misiones de CAE 2.0.\n\nDeberá mostrar:\n\n- Nombre del proyecto.\n- Total de misiones registradas.\n- Misiones completadas.\n- Misiones en ejecución.\n- Misiones pendientes.\n- Misiones bloqueadas.\n- Misiones fallidas.\n- Misión actual.\n- Porcentaje de progreso de la misión actual.\n- Agentes activos.\n- Historial de misiones.\n- Fecha de última actualización.\n- Enlaces a los archivos HTML individuales.\n- Enlaces a los requerimientos originales.\n- Enlaces a los reportes finales disponibles.\n\nEl panel deberá actualizarse cada vez que se actualice el estado de una misión.\n\nDeberá utilizar enlaces relativos para conservar su funcionamiento si el proyecto cambia de ubicación.\n\nEl panel general también deberá poder abrirse directamente desde el navegador sin instalar dependencias.\n\n## 19. Historial de eventos\n\nCada archivo de seguimiento deberá mantener un historial cronológico de eventos relevantes.\n\nPara cada evento registra:\n\n- Fecha y hora.\n- Agente responsable.\n- Actividad.\n- Descripción en lenguaje natural.\n- Resultado.\n- Porcentaje de avance alcanzado.\n\nNo elimines los eventos anteriores al actualizar el seguimiento.\n\nEl historial deberá permitir comprender cómo evolucionó la misión desde su inicio hasta su finalización.\n\n## 20. Responsabilidad del orquestador\n\nEl orquestador será el único responsable de actualizar los archivos consolidados de seguimiento.\n\nLos agentes especializados deberán devolver sus avances y resultados al orquestador mediante los mecanismos disponibles.\n\nEvita que varios agentes escriban simultáneamente sobre el mismo archivo HTML.\n\nEl orquestador deberá organizar puntos de control durante la ejecución para recopilar avances y actualizar los archivos.\n\nCuando una herramienta de espera lo permita, utiliza intervalos razonables para revisar el estado de los agentes sin generar consultas excesivas.\n\nSi una actividad o herramienta impide actualizar el seguimiento mientras está ejecutándose, registra su inicio antes de invocarla y actualiza el resultado cuando se recupere el control.\n\nNo declares que existe monitoreo continuo cuando técnicamente no sea posible.\n\nLa generación del seguimiento visual será parte obligatoria de cada misión y no requerirá que el Product Owner la solicite explícitamente.\n\n## 21. Finalización de misiones\n\nAl finalizar cada misión, el orquestador deberá:\n\n- Actualizar el estado final.\n- Registrar el porcentaje real alcanzado.\n- Registrar la fecha y hora de finalización.\n- Calcular la duración real.\n- Comparar la duración estimada con la real.\n- Mostrar los resultados obtenidos.\n- Identificar actividades pendientes.\n- Mostrar los criterios de aceptación satisfechos.\n- Mostrar errores y limitaciones.\n- Registrar los agentes participantes.\n- Incorporar el enlace al reporte final.\n- Actualizar el panel general de misiones.\n- Deshabilitar la recarga automática del seguimiento finalizado.\n\nEl porcentaje del 100% únicamente deberá utilizarse cuando se hayan satisfecho los criterios de aceptación de la misión.\n\nSi la misión termina de forma parcial, fallida, bloqueada o cancelada, deberá conservar el porcentaje real alcanzado.\n\nEl archivo HTML deberá conservarse como evidencia histórica.\n\nNo deberá sobrescribirse con información de otras misiones.\n\n## 22. Seguridad del seguimiento visual\n\nLos archivos HTML no deberán contener:\n\n- Credenciales.\n- Contraseñas.\n- Tokens.\n- Claves privadas.\n- Datos personales de alumnos.\n- Información biométrica.\n- Información sensible de producción.\n- Contenido confidencial innecesario.\n\nTodo contenido dinámico deberá escaparse correctamente para evitar la ejecución accidental de HTML o JavaScript proveniente de requerimientos, reportes o salidas de agentes.\n\nLos archivos deberán funcionar completamente de manera local.\n\nNo deberán enviar información a servicios externos.\n\n# Actividades adicionales de implementación\n\n- Actualiza AGENTS.md.\n- Actualiza management/WORKFLOW.md.\n- Actualiza las plantillas de tareas y reportes.\n- Crea management/status/.\n- Crea management/templates/ si no existe.\n- Genera management/templates/MISSION_STATUS_TEMPLATE.html como plantilla reutilizable.\n- Genera management/templates/MISSION_DASHBOARD_TEMPLATE.html como plantilla reutilizable.\n- Genera management/status/index.html","objective":"Incorporar la operación autónoma del orquestador y el seguimiento visual obligatorio.","scope":"Documentos de gestión, plantillas y seguimiento local del proyecto CAE 2.0.","plan":"Documentar la política y preparar las plantillas, publicar la ficha y el índice, validar y consolidar el cierre.","initialEstimate":"10 a 20 minutos","elapsed":"16 minutos","remaining":"0 minutos","estimatedEnd":"00:49 a 00:59 (UTC−06)","actualDuration":"16 min 47 s","uncertainty":"Estimación finalizada","comparison":"Duración real dentro de la estimación inicial.","narrative":{"doing":"Documentar la autonomía del orquestador y el seguimiento local.","completed":"Política, plantillas y publicación del seguimiento.","current":"Misión cerrada","pending":"Ninguna","next":"Consultar el reporte final","blockers":"Sin bloqueos abiertos","decision":"Ninguna","eta":"Finalizada"},"activities":[{"id":"CAE-006-1","name":"Política y plantillas Markdown","description":"Documentar operación, persistencia y autorizaciones","agent":"Orquestador","dependencies":"Registro inicial","weight":20,"state":"Completado","endedAt":"2026-11-30 00:48:33 UTC−06","result":"Reglas anteriores conservadas"},{"id":"CAE-006-2","name":"Plantillas visuales","description":"Diseñar las páginas reutilizables y su recarga local","agent":"UX/UI","dependencies":"Registro inicial","weight":20,"state":"Completado","startedAt":"2026-11-30 00:41 UTC−06","endedAt":"2026-11-30 00:43 UTC−06","result":"Dos plantillas y pruebas con DOM simulado"},{"id":"CAE-006-3","name":"Integración","description":"Publicar la ficha y el panel e incorporar el historial conocido","agent":"Orquestador","dependencies":"Plantillas visuales","weight":20,"state":"Completado","endedAt":"2026-11-30T06:49:31.624Z","result":"Páginas enlazadas de forma relativa"},{"id":"CAE-006-4","name":"Validación","description":"Revisar cobertura y probar los HTML locales","agent":"QA y orquestador","dependencies":"Política e integración","weight":20,"state":"Completado","startedAt":"2026-11-30T06:49:43.531Z","endedAt":"2026-11-30T06:55:39.832Z","result":"Pruebas y revisión completadas"},{"id":"CAE-006-5","name":"Cierre","description":"Consolidar resultados, reporte y estado terminal","agent":"Orquestador","dependencies":"Validación","weight":20,"state":"Completado","startedAt":"2026-11-30T06:55:39.832Z","endedAt":"2026-11-30T00:56:24.362-06:00","result":"Reporte y seguimiento final publicados"}],"agents":[{"profile":"Orquestador","specialty":"Coordinación e integración","instance":"/root","activity":"Política, integración y cierre","responsibility":"Coordinar, verificar y publicar","state":"Completado","result":"Gestión de la misión","duration":"16 minutos transcurridos"},{"profile":"ux_ui","specialty":"Diseño responsivo y accesibilidad","instance":"/root/visual","activity":"Plantillas visuales","responsibility":"Diseñar, implementar y probar plantillas","state":"Completado","result":"Plantillas locales con actualización automática"},{"profile":"qa","specialty":"Aseguramiento de calidad","instance":"/root/qa","activity":"Validación","responsibility":"Revisión independiente de documentos y seguimiento","state":"Completado","result":"Revisión independiente entregada"}],"criteria":[{"name":"Política y formatos de gestión actualizados, con reglas originales preservadas","result":"Satisfecho"},{"name":"Plantillas reutilizables y páginas locales enlazadas","result":"Satisfecho"},{"name":"Cobertura, recarga, escape y navegación verificados","result":"Satisfecho"},{"name":"Reporte y cierre histórico","result":"Satisfecho"}],"risks":["Divergencia futura de estados entre ficha e índice. El orquestador actualiza ambos juntos."],"issues":["El repositorio carece de un logotipo oficial local disponible.","La comprobación visual quedó sin ejecutar por vencimiento de la autorización de Chrome. La recarga se probó con temporizadores simulados."],"results":["Política incorporada y sistema de seguimiento local publicado."],"evidence":["Historial cronológico de esta ficha","Reporte consolidado de CAE-006"],"files":["AGENTS.md","management/WORKFLOW.md","management/TASK_TEMPLATE.md","management/AGENT_REPORT_TEMPLATE.md","management/MISSION_REPORT_TEMPLATE.md","management/templates/MISSION_STATUS_TEMPLATE.html","management/templates/MISSION_DASHBOARD_TEMPLATE.html","management/status/index.html","management/status/CAE-006-STATUS.html","management/tasks/CAE-006-TASK.md","management/reports/CAE-006-REPORT.md"],"tests":["Pruebas de las plantillas en Node.js con DOM y temporizadores simulados","Integración de las páginas, enlaces y datos de seguimiento","Revisión independiente de QA"],"decisions":["Conservar en el índice CAE-001 a CAE-005 a partir del backlog.","Publicar documentos HTML autocontenidos con datos JSON escapados."],"events":[{"at":"2026-11-30T00:41:28-06:00","agent":"Orquestador","activity":"Registro","description":"Publicación inicial","result":"Requerimiento y plan registrados","progress":0},{"at":"2026-11-30T00:41:28-06:00","agent":"UX/UI","activity":"Plantillas visuales","description":"Delegación de las plantillas","result":"Instancia /root/visual iniciada","progress":0},{"at":"2026-11-30T00:48:33-06:00","agent":"Orquestador","activity":"Política y plantillas","description":"Actualización de la documentación obligatoria","result":"Política integrada y plantillas Markdown actualizadas","progress":20},{"at":"2026-11-30T00:48:33-06:00","agent":"UX/UI","activity":"Plantillas visuales","description":"Revisión conjunta de las entregas de documentación y diseño","result":"Ambas plantillas visuales disponibles y verificadas por el especialista","progress":40},{"at":"2026-11-30T06:49:31.624Z","agent":"Orquestador","activity":"Integración","description":"Publicación del seguimiento individual y del panel general","result":"La ficha y el índice se generaron con las plantillas del proyecto","progress":60},{"at":"2026-11-30T06:49:43.531Z","agent":"QA","activity":"Validación","description":"Inicio de revisión independiente","result":"Instancia /root/qa iniciada","progress":60},{"at":"2026-11-30T06:55:39.832Z","agent":"Orquestador","activity":"Validación","description":"Consolidación de resultados de pruebas","result":"Pruebas de integración y revisión independiente completadas","progress":80},{"at":"2026-11-30T00:56:24.362-06:00","agent":"Orquestador","activity":"Cierre","description":"Cierre de misión","result":"Reporte final disponible y recarga deshabilitada","progress":100}],"hasTask":true,"hasReport":true,"review":{"request":"Establecer la operación autónoma del orquestador y el seguimiento HTML local de misiones.","ready":[{"title":"Protocolo y panel de seguimiento","status":"Validación local documentada","links":[{"label":"Abrir flujo de trabajo","href":"../WORKFLOW.md"},{"label":"Abrir panel","href":"index.html"}]}],"steps":[{"instruction":"Abre el panel desde el disco y entra a una ficha que tenga reporte.","expected":"La ficha y el reporte se abren por enlaces relativos. Una misión cerrada no se recarga sola.","links":[{"label":"Abrir panel","href":"index.html"}]}],"validation":{"tested":["Plantillas, navegación y recarga verificadas con un DOM simulado en CAE-006."],"userChecks":["Abrir el panel y comprobar la cronología de esta misión."],"pending":["La revisión visual de CAE-006 no se ejecutó."]}}}</script>
+  <script>
+    'use strict';
+
+    const data = JSON.parse(document.getElementById('mission-data').textContent);
+    const find = (id) => document.getElementById(id);
+    const text = (value, empty = 'Sin registro') => {
+      if (Array.isArray(value)) return value.length ? value.join(', ') : empty;
+      return value === null || value === undefined || value === '' ? empty : String(value);
+    };
+
+    function make(tag, value, className) {
+      const node = document.createElement(tag);
+      if (value !== undefined) node.textContent = value;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function fields(values) {
+      const list = make('dl');
+      for (const [label, value] of values) list.append(make('dt', label), make('dd', text(value)));
+      return list;
+    }
+
+    const statusColors = {
+      'Analizando': 'working',
+      'Planificando': 'working',
+      'En ejecución': 'working',
+      'En revisión': 'warning',
+      'En pruebas': 'working',
+      'En documentación': 'working',
+      'Esperando autorización': 'warning',
+      'Bloqueado': 'error',
+      'Completado': 'done',
+      'Completado con observaciones': 'warning',
+      'Fallido': 'error'
+    };
+    const terminalStates = new Set(['Completado', 'Completado con observaciones', 'Fallido', 'Cancelado']);
+    const isTerminal = (mission) => mission.terminal === true || terminalStates.has(mission.state);
+
+    function badge(state) {
+      const color = Object.hasOwn(statusColors, state) ? statusColors[state] : '';
+      return make('span', text(state), 'pill ' + color);
+    }
+
+    function showProgress(container, value) {
+      if (!Number.isFinite(value) || value < 0 || value > 100) {
+        container.append(make('span', 'Avance sin registro', 'muted'));
+        return;
+      }
+      const progress = make('progress');
+      progress.max = 100;
+      progress.value = value;
+      progress.setAttribute('aria-label', 'Avance de la misión');
+      container.append(make('span', value + ' %', 'progress-label'), progress);
+    }
+
+    function documentLinks(mission) {
+      const links = make('div', undefined, 'row');
+      const id = mission.id;
+      if (typeof id !== 'string' || !/^CAE-[0-9]{3}$/.test(id)) return links;
+      for (const [available, label, path] of [
+        [mission.hasStatus, 'Seguimiento', id + '-STATUS.html'],
+        [mission.hasTask, 'Requerimiento', '../tasks/' + id + '-TASK.md'],
+        [mission.hasReport, 'Reporte final', '../reports/' + id + '-REPORT.md']
+      ]) {
+        if (available !== true) continue;
+        const link = make('a', label);
+        link.href = path;
+        links.append(link);
+      }
+      if (!links.childElementCount) links.append(make('span', 'Documentos sin registro', 'muted'));
+      return links;
+    }
+
+    function setupRefresh(active) {
+      const indicator = find('refresh-message');
+      const button = find('refresh-toggle');
+      if (!active) {
+        indicator.textContent = 'Recarga automática desactivada';
+        return;
+      }
+      // Use the address fragment so a local file does not depend on browser storage.
+      const pauseHash = '#recarga-pausada';
+      const isPaused = () => location.hash === pauseHash;
+      let timer;
+      const update = () => {
+        clearTimeout(timer);
+        const paused = isPaused();
+        indicator.textContent = paused ? 'Recarga automática pausada' : 'Recarga automática cada 10 segundos';
+        button.textContent = paused ? 'Reanudar recarga' : 'Pausar recarga';
+        if (!paused) timer = setTimeout(() => location.reload(), 10000);
+      };
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        location.hash = isPaused() ? '' : pauseHash;
+        update();
+      });
+      window.addEventListener('hashchange', update);
+      update();
+    }
+
+    function listCard(title, values) {
+      const card = make('div', undefined, 'card');
+      card.append(make('h3', title));
+      if (!Array.isArray(values) || !values.length) {
+        card.append(make('p', 'Sin registro', 'muted'));
+        return card;
+      }
+      const list = make('ul', undefined, 'list');
+      for (const value of values) list.append(make('li', text(value)));
+      card.append(list);
+      return card;
+    }
+
+    function reviewHref(href) {
+      if (typeof href !== 'string' || /[\u0000-\u001f\u007f\\]/.test(href)) return null;
+      if (/^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]{1,5}\//.test(href)) {
+        try {
+          return new URL(href).href;
+        } catch {
+          return null;
+        }
+      }
+      if (!href || /[:/%?#]/.test(href[0]) || /[:%?#]/.test(href)) return null;
+      const parts = href.split('/');
+      if (parts.at(-1) === '') parts.pop();
+      let depth = 2; // Published mission files live in management/status.
+      for (const part of parts) {
+        if (!part || part === '.' || part.trim() !== part || (part !== '..' && part.endsWith('.'))) return null;
+        if (part === '..') {
+          depth -= 1;
+          if (depth < 0) return null;
+        } else {
+          depth += 1;
+        }
+      }
+      return href;
+    }
+
+    function appendReviewLinks(container, links) {
+      const row = make('div', undefined, 'row');
+      for (const item of links || []) {
+        const href = reviewHref(item.href);
+        if (!href) continue;
+        const link = make('a', text(item.label, href));
+        link.href = href;
+        row.append(link);
+      }
+      if (row.childElementCount) container.append(row);
+    }
+
+    function renderReview(mission) {
+      const review = mission.review || {};
+      const validation = review.validation || {};
+      find('review').hidden = false;
+      find('review-request').textContent = text(review.request || mission.objective || mission.summary);
+      const validId = typeof mission.id === 'string' && /^CAE-[0-9]{3}$/.test(mission.id);
+      if (validId && mission.hasTask === true) {
+        appendReviewLinks(find('review-record'), [{ label: 'Abrir el registro de la misión', href: '../tasks/' + mission.id + '-TASK.md' }]);
+      }
+
+      const ready = find('review-ready');
+      for (const result of review.ready || []) {
+        const card = make('article', undefined, 'card');
+        card.append(make('h4', text(result.title)));
+        card.append(make('p', text(result.status, 'Verificación sin registrar'), 'pill'));
+        if (result.verifiedAt) card.append(make('p', 'Verificado el ' + text(result.verifiedAt), 'muted'));
+        if (result.detail) card.append(make('p', text(result.detail)));
+        appendReviewLinks(card, result.links);
+        ready.append(card);
+      }
+      if (!ready.childElementCount) {
+        ready.append(listCard('Resultados registrados', mission.results));
+      }
+      if (validId && mission.hasReport === true) {
+        appendReviewLinks(ready, [{ label: 'Abrir el reporte final', href: '../reports/' + mission.id + '-REPORT.md' }]);
+      }
+
+      const steps = find('review-steps');
+      if (review.prerequisites?.length) steps.append(listCard('Prerrequisitos', review.prerequisites));
+      if (review.steps?.length) {
+        const list = make('ol', undefined, 'review-steps');
+        for (const step of review.steps) {
+          const item = make('li');
+          item.append(make('p', text(step.instruction)));
+          appendReviewLinks(item, step.links);
+          if (step.folder) item.append(make('p', 'Desde ' + text(step.folder)));
+          if (step.command) {
+            const command = make('pre', undefined, 'review-command');
+            command.tabIndex = 0;
+            command.setAttribute('aria-label', 'Comando para copiar');
+            command.append(make('code', text(step.command)));
+            item.append(command);
+          }
+          if (step.expected) item.append(make('p', 'Resultado esperado. ' + text(step.expected)));
+          list.append(item);
+        }
+        steps.append(list);
+      } else {
+        steps.append(make('p', 'Pasos de verificación sin registrar.', 'muted'));
+      }
+
+      const decisions = find('review-decisions');
+      for (const item of review.decisions || []) {
+        const card = make('article', undefined, 'card');
+        card.append(make('h4', text(item.decision)), fields([
+          ['Qué depende de la decisión', item.depends],
+          ['Qué puede continuar', item.canContinue]
+        ]));
+        decisions.append(card);
+      }
+      if (!decisions.childElementCount) {
+        decisions.append(make('p', 'Sin decisiones para el Product Owner registradas.', 'muted'));
+      }
+
+      find('review-validation').append(
+        listCard('Qué quedó probado', validation.tested || mission.tests),
+        listCard('Qué puedes comprobar', validation.userChecks),
+        listCard('Qué sigue pendiente', validation.pending)
+      );
+    }
+
+    function statusCard(item, title, facts) {
+      const card = make('article', undefined, 'card');
+      card.append(make('h3', text(title)), badge(item.state), fields(facts));
+      return card;
+    }
+
+    function activityGroup(state) {
+      if (state === 'Completado' || state === 'Completado con observaciones') return 'activities-done';
+      if (['Analizando', 'Planificando', 'En ejecución', 'En revisión', 'En pruebas', 'En documentación'].includes(state)) {
+        return 'activities-current';
+      }
+      return 'activities-pending';
+    }
+
+    function renderMission(mission) {
+      find('mission-details').hidden = false;
+      find('mission-id').textContent = text(mission.id);
+      find('title').textContent = text(mission.name, 'Seguimiento de misión');
+      document.title = text(mission.id) + ' · ' + find('title').textContent;
+      find('state').append(badge(mission.state));
+      renderReview(mission);
+      find('mission-progress').hidden = false;
+      showProgress(find('progress'), mission.progress);
+      find('dates').textContent = 'Inicio: ' + text(mission.startedAt) + ' · Última actualización: ' + text(mission.updatedAt);
+      find('summary').textContent = text(mission.summary);
+      find('scope').append(fields([
+        ['Objetivo', mission.objective],
+        ['Alcance', mission.scope],
+        ['Plan de trabajo', mission.plan]
+      ]));
+      find('original').textContent = text(mission.originalRequest);
+
+      const narrative = mission.narrative || {};
+      find('narrative').append(fields([
+        ['¿Qué se está realizando?', narrative.doing],
+        ['¿Qué se ha completado?', narrative.completed],
+        ['¿En qué está trabajando el equipo actualmente?', narrative.current],
+        ['¿Qué actividades faltan?', narrative.pending],
+        ['¿Qué sucederá después?', narrative.next],
+        ['¿Existen errores o bloqueos?', narrative.blockers],
+        ['¿Se requiere alguna decisión del Product Owner?', narrative.decision],
+        ['¿Cuándo se estima que terminará la misión?', narrative.eta]
+      ]));
+
+      for (const pair of [
+        ['Duración inicial estimada', mission.initialEstimate],
+        ['Tiempo transcurrido', mission.elapsed],
+        ['Tiempo restante estimado', mission.remaining],
+        ['Hora estimada de finalización', mission.estimatedEnd],
+        ['Incertidumbre de la estimación', mission.uncertainty],
+        ['Finalización real', mission.endedAt],
+        ['Duración real', mission.actualDuration],
+        ['Comparación entre estimación y duración real', mission.comparison]
+      ]) {
+        const card = fields([pair]);
+        card.className = 'card';
+        find('times').append(card);
+      }
+
+      for (const activity of mission.activities || []) {
+        const title = text(activity.id) + ' · ' + text(activity.name);
+        const weight = Number.isFinite(activity.weight) ? activity.weight + ' %' : activity.weight;
+        find(activityGroup(activity.state)).append(statusCard(activity, title, [
+          ['Descripción', activity.description], ['Responsable', activity.agent],
+          ['Dependencias', activity.dependencies], ['Ponderación', weight],
+          ['Inicio', activity.startedAt], ['Finalización', activity.endedAt],
+          ['Resultado', activity.result], ['Errores o bloqueos', activity.issues]
+        ]));
+      }
+
+      for (const agent of mission.agents || []) {
+        find('agents').append(statusCard(agent, agent.profile, [
+          ['Especialización', agent.specialty], ['Instancia', agent.instance],
+          ['Actividad asignada', agent.activity], ['Responsabilidad', agent.responsibility],
+          ['Resultado', agent.result], ['Tiempo de ejecución', agent.duration]
+        ]));
+      }
+
+      for (const id of ['activities-current', 'activities-pending', 'activities-done', 'agents']) {
+        const container = find(id);
+        if (!container.childElementCount) container.append(make('p', 'Sin registros en esta sección', 'muted'));
+      }
+
+      const criteria = mission.criteria || [];
+      find('criteria').append(criteria.length
+        ? fields(criteria.map((criterion) => [text(criterion.name), criterion.result]))
+        : make('p', 'Sin registro', 'muted'));
+
+      find('risks').append(listCard('Riesgos identificados', mission.risks), listCard('Errores, limitaciones y bloqueos', mission.issues));
+      for (const [title, values] of [
+        ['Resultados obtenidos', mission.results], ['Evidencias', mission.evidence],
+        ['Archivos afectados', mission.files], ['Pruebas ejecutadas', mission.tests],
+        ['Decisiones', mission.decisions]
+      ]) find('results').append(listCard(title, values));
+
+      const timeline = make('ol', undefined, 'timeline');
+      for (const event of mission.events || []) {
+        const item = make('li');
+        const card = make('article', undefined, 'card');
+        const progress = Number.isFinite(event.progress) ? event.progress + ' %' : event.progress;
+        card.append(make('h3', text(event.at) + ' · ' + text(event.activity)), make('p', text(event.description)));
+        card.append(fields([['Responsable', event.agent], ['Resultado', event.result], ['Avance registrado', progress]]));
+        item.append(card);
+        timeline.append(item);
+      }
+      find('events').append(timeline.childElementCount ? timeline : make('p', 'Sin eventos registrados', 'muted'));
+      find('documents').append(documentLinks(mission));
+      setupRefresh(!isTerminal(mission));
+    }
+
+    if (typeof data === 'object' && data !== null) renderMission(data);
+    else find('preview').hidden = false;
+  </script>
+</body>
+</html>

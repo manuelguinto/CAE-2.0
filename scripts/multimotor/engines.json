@@ -1,0 +1,30 @@
+﻿{
+  "routing": {
+    "geminiCategories": ["documentacion", "analisis", "propuesta", "pruebas", "revision"],
+    "codexCategories": ["arquitectura", "seguridad", "migracion", "infraestructura", "integracion"],
+    "maxContextBytes": 12000
+  },
+  "codex": { "availability": "sin medición del adaptador" },
+  "gemini": {
+    "enabled": true,
+    "concurrency": 1,
+    "image": "cae-gemini:0.71.1",
+    "approvedImageId": "sha256:e6df997ec7462c2f2e8c675a7bc6b5b5353d64dafd4b910488097d1af59be639",
+    "network": "cae013-isolated",
+    "timeoutSeconds": 60,
+    "maxRetries": 0,
+    "model": "gemini-3.5-flash-lite",
+    "models": {
+      "gemini-3.5-flash-lite": {
+        "authorized": true,
+        "observedProvider": { "rpm": 15, "tpm": 250000, "rpd": 500 },
+        "localLimits": { "rpm": 5, "tpm": 100000, "rpd": 100 },
+        "reserveOverhead": 8000,
+        "cooldownMinutes": 60
+      },
+      "gemini-3.1-flash-lite": { "authorized": false }
+    }
+  }
+}
+
+

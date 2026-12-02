@@ -1,0 +1,9 @@
+[[rule]]
+toolName = "*"
+decision = "deny"
+priority = 999
+
+[[rule]]
+mcpName = "*"
+decision = "deny"
+priority = 999

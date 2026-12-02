@@ -1,0 +1,23 @@
+# Secretos y configuraci?n local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*-service-account.json
+/secrets/
+/credentials/
+
+# Archivos generados
+node_modules/
+dist/
+target/
+.pio/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+~$*
+/management/.multimotor/

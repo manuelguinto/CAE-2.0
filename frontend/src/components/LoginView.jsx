@@ -1,0 +1,133 @@
+import { useState } from 'react'
+import { IdCardIcon, LockIcon, SearchIcon, UsersIcon } from './Icons'
+
+export default function LoginView({
+  onSubmit,
+  loading,
+  error,
+}) {
+  const [codigo, setCodigo] = useState('')
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    const valor = codigo.trim()
+
+    if (!valor) return
+    onSubmit(valor)
+  }
+
+  return (
+    <main className="relative mx-auto flex min-h-[calc(100vh-88px)] max-w-7xl items-center px-4 py-5 sm:px-6 lg:px-8">
+      <div className="absolute inset-0 -z-10 overflow-hidden">
+        <div className="absolute -left-24 top-10 h-72 w-72 rounded-full bg-cae-navy/10 blur-3xl" />
+        <div className="absolute right-0 top-1/3 h-80 w-80 rounded-full bg-cae-blue/10 blur-3xl" />
+      </div>
+
+      <section className="mx-auto w-full max-w-6xl overflow-visible rounded-[2rem] border border-white/80 bg-white/90 shadow-soft backdrop-blur">
+        <div className="relative grid lg:grid-cols-2">
+          <div className="relative overflow-hidden rounded-t-[2rem] bg-gradient-to-br from-cae-navyDark via-cae-navy to-[#194a79] p-7 text-white sm:p-9 lg:rounded-l-[2rem] lg:rounded-tr-none lg:p-10">
+            <div className="absolute -right-14 -top-16 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+            <div className="absolute -bottom-20 left-10 h-64 w-64 rounded-full bg-black/10 blur-3xl" />
+
+            <div className="relative z-10">
+              <div className="mb-6 flex justify-center">
+                <img
+                  src={`${import.meta.env.BASE_URL}images/LogoCAE.png`}
+                  alt=""
+                  width="1536"
+                  height="1024"
+                  className="w-44 rounded-2xl bg-white object-contain shadow-xl sm:w-56"
+                />
+              </div>
+
+              <h1 className="text-[clamp(1.6rem,2.5vw,2rem)] font-black leading-tight">
+                Control de Asistencia Escolar
+              </h1>
+
+              <p className="mt-3 max-w-lg text-sm leading-6 text-white/90 sm:text-base">
+                Consulta entradas, salidas, suspensiones y autorizaciones de acceso en tiempo real.
+              </p>
+
+              <div className="mt-7 space-y-3">
+                <div className="flex items-center gap-4 rounded-2xl border border-white/25 bg-white/90 px-4 py-4 text-cae-ink shadow-sm">
+                  <UsersIcon className="h-12 w-12 shrink-0 text-cae-navy" />
+                  <div>
+                    <p className="text-lg font-black text-cae-navy">Padres y tutores</p>
+                    <p className="mt-1 text-sm sm:text-base">
+                      Consulta la asistencia del alumno relacionado.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 rounded-2xl border border-white/25 bg-white/90 px-4 py-4 text-cae-ink shadow-sm">
+                  <IdCardIcon className="h-12 w-12 shrink-0 text-cae-navy" />
+                  <div>
+                    <p className="text-lg font-black text-cae-navy">Personal autorizado</p>
+                    <p className="mt-1 text-sm sm:text-base">
+                      Gestiona alumnos, reportes y autorizaciones.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-center rounded-b-[2rem] bg-white p-7 sm:p-9 lg:rounded-r-[2rem] lg:rounded-bl-none lg:p-10">
+            <div className="w-full max-w-sm">
+              <div className="mb-7">
+
+                <h2 className="mt-1 text-3xl font-black text-cae-navy">
+                  Ingresa al portal
+                </h2>
+
+                <p className="mt-2 text-sm leading-6 text-cae-muted">
+                  Ingresa tu código de seguridad para continuar.
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="form-label" htmlFor="codigo">
+                    Código de seguridad
+                  </label>
+
+                  <div className="relative">
+                    <LockIcon className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-cae-blue" />
+                    <input
+                      id="codigo"
+                      type="password"
+                      value={codigo}
+                      onChange={(event) => setCodigo(event.target.value)}
+                      className="form-input pl-12 text-base"
+                      placeholder="Ingresa tu código"
+                      autoComplete="one-time-code"
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading || !codigo.trim()}
+                  className="btn-navy w-full gap-2 py-3.5 text-base shadow-lg shadow-cae-navy/15"
+                >
+                  <SearchIcon />
+                  {loading ? 'Validando...' : 'Consultar'}
+                </button>
+
+                <p className="pt-1 text-center text-xs leading-5 text-cae-muted">
+                  El sistema identificará automáticamente tu tipo de acceso.
+                </p>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  )
+}

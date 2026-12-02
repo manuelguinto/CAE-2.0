@@ -1,0 +1,64 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de colecciones · CAE-015</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font:16px/1.55 system-ui,sans-serif;color:#172b45;background:#edf3f9}
+main{max-width:1180px;margin:auto;padding:clamp(1rem,4vw,3rem)} h1,h2,h3,p{margin:0} h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.08;margin:.35rem 0 .75rem} h2{font-size:1.5rem;margin-bottom:.6rem} h3{font-size:1rem;margin-bottom:.3rem} a{color:#125a98}
+header{background:#0c2d52;color:white;border-radius:1.2rem;padding:clamp(1.15rem,4vw,2.5rem)} header a{color:#cce3fc} section{margin-top:2rem}
+.overline{font-weight:700;color:#cce3fc} .hint{color:#425d78;margin-bottom:.8rem} .scope{border:2px solid #a8bfd8;border-radius:1.1rem;padding:clamp(.75rem,3vw,1.4rem);background:#f9fcff}
+.root{width:fit-content;max-width:100%;margin:auto;background:#0c2d52;color:white;padding:.65rem 1rem;border-radius:.7rem;text-align:center} .connector{height:1.3rem;width:2px;background:#7c9fc2;margin:auto}
+.grid,.examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}.examples{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{padding:.8rem 1rem;border:1px solid #c7d7e7;border-radius:.7rem;background:white}
+.child{margin-top:.45rem;padding:.35rem .55rem;border-left:3px solid #81a9d0;background:#eef5fc} code{font-size:.93em;overflow-wrap:anywhere;color:#123e68} .root code{color:white}.card p,.child{font-size:.93rem}
+.relations{display:grid;gap:.5rem}.relation{display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,.8fr) minmax(0,1fr);align-items:center;gap:.5rem;padding:.58rem .7rem;border:1px solid #d5e1ee;background:white;border-radius:.55rem;text-align:center}.relation b{color:#214e80}.edge{font-size:.86rem;color:#425d78}.note{padding:.9rem 1rem;background:#dceafa;border-radius:.65rem;margin-top:.7rem} footer{margin-top:2rem}
+@media(max-width:750px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}} @media(max-width:490px){.grid,.examples{grid-template-columns:1fr}.relation{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.edge{grid-column:1/-1;grid-row:2}} @media print{main{max-width:none;padding:0} .scope,.card,.relation{break-inside:avoid}}
+</style>
+</head>
+<body><main>
+<header>
+<p class="overline">CAE-015 · Etapa 1 · Propuesta para aprobación</p>
+<h1>Cómo se organizan<br>los datos de cada escuela</h1>
+<p>Mapa de colecciones de Firestore y relaciones entre alumnos, grupos, tutores y asistencia.</p>
+</header>
+<section aria-labelledby="tree">
+<h2 id="tree">1. Qué guarda cada escuela</h2>
+<p class="hint">Las tarjetas son subcolecciones debajo de la escuela. Las rutas se repiten para cada plantel.</p>
+<div class="scope">
+<div class="root"><code>escuelas/{escuelaId}</code><p>Nombre, estado y zona horaria</p></div>
+<div class="connector" aria-hidden="true"></div>
+<div class="grid">
+<article class="card"><h3><code>grupos/{grupoId}</code></h3><p>Grado, nombre y estado del grupo.</p><p class="child">Dentro del grupo<br><code>horarios/{horarioId}</code></p></article>
+<article class="card"><h3><code>alumnos/{alumnoId}</code></h3><p>Matrícula, estado y grupo del alumno.</p></article>
+<article class="card"><h3><code>vinculosTutor/{vinculoId}</code></h3><p>Relaciona al tutor autenticado con el alumno que puede consultar.</p></article>
+<article class="card"><h3><code>membresias/{uid}</code></h3><p>Rol y permisos de una persona en esta escuela.</p></article>
+<article class="card"><h3><code>dispositivos/{dispositivoId}</code></h3><p>Lector aprovisionado y estado de su acceso.</p><p class="child">Colección hermana<br><code>asignacionesLector/{clave}</code> vincula una clave del lector al alumno.</p></article>
+<article class="card"><h3><code>registros/{registroId}</code></h3><p>Entradas y salidas con referencias al alumno y al dispositivo.</p></article>
+<article class="card"><h3><code>autorizaciones/{autorizacionId}</code></h3><p>Permisos de salida para un alumno, un grupo o toda la escuela.</p></article>
+<article class="card"><h3><code>suspensiones/{suspensionId}</code></h3><p>Alumno, vigencia y motivo de la suspensión.</p></article>
+<article class="card"><h3><code>configuracion/{documento}</code></h3><p>Reglas de operación y marca del plantel.</p></article>
+<article class="card"><h3>Colecciones de operación</h3><p><code>trabajos</code>, <code>auditoria</code>, <code>clavesUnicas</code> y <code>deduplicacion</code> registran lotes, cambios y controles técnicos.</p></article>
+</div></div></section>
+<section aria-labelledby="refs"><h2 id="refs">2. Cómo se relacionan los documentos</h2>
+<p class="hint"><b>1</b> significa uno. <b>0…N</b> significa ninguno o varios.</p>
+<div class="relations">
+<div class="relation"><b>Grupo · 1</b><span class="edge">agrupa →</span><b>0…N · alumnos</b></div>
+<div class="relation"><b>Grupo · 1</b><span class="edge">define →</span><b>0…N · horarios</b></div>
+<div class="relation"><b>Alumno · 1</b><span class="edge">se asocia con →</span><b>0…N · vínculos de tutor</b></div>
+<div class="relation"><b>Alumno · 1</b><span class="edge">acumula →</span><b>0…N · registros y suspensiones</b></div>
+<div class="relation"><b>Dispositivo · 1</b><span class="edge">origina →</span><b>0…N · registros</b></div>
+<div class="relation"><b>Autorización · 1</b><span class="edge">puede aplicarse a →</span><b>0…N · registros de la escuela</b></div>
+<div class="relation"><b>Cuenta · 1</b><span class="edge">tiene →</span><b>0…N · membresías en distintas escuelas</b></div>
+</div><p class="note">El backend comprueba cada enlace. Por ejemplo, vincular un alumno con un grupo exige que el grupo exista en la escuela autorizada. Una autorización aplicada exige además que el alumno, la fecha y el estado del registro sean compatibles.</p></section>
+<section aria-labelledby="example"><h2 id="example">3. El mismo número en dos escuelas</h2>
+<div class="examples"><article class="card"><h3>Escuela A</h3><p><code>escuelas/esc-demo-a/alumnos/alu-01</code></p><p><code>escuelas/esc-demo-a/grupos/grp-01</code></p></article>
+<article class="card"><h3>Escuela B</h3><p><code>escuelas/esc-demo-b/alumnos/alu-01</code></p><p><code>escuelas/esc-demo-b/grupos/grp-01</code></p></article></div>
+<p class="note">Si un administrador autorizado solo para A consulta <code>alu-01</code>, el backend busca en A y devuelve el alumno de A. Si solicita la escuela B, la API rechaza la solicitud sin revelar si existe ese alumno. Si el usuario pertenece a ambas escuelas, elige una por operación y se aplican los permisos de esa membresía.</p></section>
+<section aria-labelledby="global"><h2 id="global">4. Qué queda fuera de las escuelas</h2>
+<div class="examples"><article class="card"><h3><code>cuentas/{uid}</code></h3><p>Identidad de una persona y referencias privadas a sus escuelas. Los permisos reales viven en cada membresía.</p></article>
+<article class="card"><h3><code>catalogosGlobales/{catalogoId}</code></h3><p>Listas comunes y valores base de la plataforma.</p></article></div>
+<p class="hint" style="margin-top:.7rem">El servidor puede mantener localizadores privados para alias, credenciales de dispositivos y despachos. Los expedientes y la asistencia permanecen bajo el plantel.</p></section>
+<footer><a href="CAE-015-DESIGN.md">Diseño completo y puntos para aprobación</a> · <a href="../../management/status/CAE-015-STATUS.html">Ficha CAE-015</a></footer>
+</main></body></html>

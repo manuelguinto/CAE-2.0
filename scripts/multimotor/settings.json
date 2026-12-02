@@ -1,0 +1,6 @@
+{
+  "tools": { "core": ["__no_tools_allowed__"] },
+  "security": { "disableYoloMode": true, "auth": { "selectedType": "gemini-api-key" } },
+  "telemetry": { "enabled": false },
+  "general": { "enableAutoUpdate": false, "sessionRetention": { "enabled": false } }
+}

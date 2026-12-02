@@ -1,0 +1,568 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seguimiento de misión · CAE 2.0</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #112848;
+      --ink: #172d48;
+      --muted: #4e6079;
+      --line: #dbe5ef;
+      --wash: #f5f8fc;
+      --sky: #53b5ed;
+      font: 100%/1.55 system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: white; }
+    .shell { width: min(76rem, calc(100% - 2rem)); margin-inline: auto; }
+    header { color: white; background: var(--navy); }
+    header .shell { padding-block: 1.15rem; }
+    .brand { margin: 0; font-size: 1.1rem; font-weight: 700; }
+    main { padding-block: 2rem 3rem; }
+    h1, h2, h3, p, ul, ol, dl { margin-top: 0; }
+    h1 { margin-bottom: .7rem; font-size: clamp(1.65rem, 4vw, 2.65rem); line-height: 1.13; }
+    h2 { font-size: 1.25rem; line-height: 1.23; }
+    h3 { font-size: 1rem; line-height: 1.3; }
+    a { color: #10558b; text-underline-offset: .17em; }
+    button {
+      padding: .4rem .8rem;
+      border: 1px solid #9fbbd2;
+      border-radius: .4rem;
+      background: white;
+      color: var(--navy);
+      font: inherit;
+      cursor: pointer;
+    }
+    :focus-visible { outline: 3px solid #246fba; outline-offset: 3px; }
+    main a:hover { text-decoration-thickness: .16em; }
+    .muted, dt { color: var(--muted); }
+    .panel, .card {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      border: 1px solid var(--line);
+      border-radius: .85rem;
+      padding: 1rem;
+    }
+    .panel { margin-block: 1rem; }
+    .hero { background: var(--wash); padding: clamp(1rem, 3vw, 1.8rem); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+      gap: .8rem;
+    }
+    .card { background: white; }
+    .card > :last-child, .panel > :last-child, dd:last-child { margin-bottom: 0; }
+    .row { display: flex; gap: .5rem 1rem; flex-wrap: wrap; align-items: center; }
+    dl { margin-bottom: 0; }
+    dt { font-size: .875rem; font-weight: 650; }
+    dd { margin: 0 0 .65rem; }
+    .pill {
+      display: inline-block;
+      width: fit-content;
+      padding: .18rem .62rem;
+      border-radius: 1rem;
+      background: #eef0f4;
+      color: #36445b;
+      font-size: .875rem;
+      font-weight: 700;
+    }
+    .working { background: #dfedff; color: #124778; }
+    .done { background: #dcefe5; color: #145c3d; }
+    .warning { background: #fff0ce; color: #6f420c; }
+    .error { background: #fbe3e6; color: #872438; }
+    progress {
+      display: block;
+      width: 100%;
+      height: .8rem;
+      margin-block: .65rem .8rem;
+      overflow: hidden;
+      border: 0;
+      border-radius: 1rem;
+      appearance: none;
+      background: #dce8f4;
+      accent-color: var(--sky);
+    }
+    progress::-webkit-progress-bar { background: #dce8f4; }
+    progress::-webkit-progress-value { background: var(--sky); }
+    progress::-moz-progress-bar { background: var(--sky); }
+    .progress-label { font-size: 1.15rem; font-weight: 700; }
+    .refresh { color: var(--muted); font-size: .9rem; margin: 0; }
+    .list { margin: 0; padding-left: 1.25rem; }
+    .list li + li { margin-top: .25rem; }
+
+    .original { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+    .timeline { margin: 0 0 0 .4rem; padding: 0 0 0 1.25rem; border-left: 2px solid #bfd8eb; list-style: none; }
+    .timeline > li { position: relative; padding-bottom: 1rem; }
+    .timeline > li::before {
+      content: '';
+      position: absolute;
+      top: .43rem;
+      left: -1.62rem;
+      width: .65rem;
+      height: .65rem;
+      border-radius: 50%;
+      background: #237bb8;
+    }
+    .timeline > li:last-child { padding-bottom: 0; }
+    .timeline article { background: var(--wash); }
+    .timeline h3 { margin-bottom: .4rem; }
+    .review-section + .review-section { margin-top: 1.25rem; }
+    .review-section h3 { margin-bottom: .4rem; }
+    .review-steps { padding-left: 1.4rem; }
+    .review-steps > li + li { margin-top: .9rem; }
+    .review-steps > li > p { margin-bottom: .35rem; }
+    .review-command {
+      margin: .5rem 0;
+      padding: .65rem;
+      border-radius: .4rem;
+      background: var(--wash);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      user-select: text;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <p class="brand">CAE 2.0 · Control de Asistencia Escolar</p>
+    </div>
+  </header>
+  <main class="shell">
+    <p><a href="index.html">Panel de misiones</a></p>
+    <section class="panel hero" aria-labelledby="title">
+      <p class="muted" id="mission-id"></p>
+      <h1 id="title">Seguimiento de misión</h1>
+      <div id="state"></div>
+    </section>
+    <section class="panel" id="review" aria-labelledby="review-title" hidden>
+      <h2 id="review-title">Resumen y cómo probar</h2>
+      <div class="review-section">
+        <h3>Qué pedí</h3>
+        <p id="review-request"></p>
+        <div id="review-record"></div>
+      </div>
+      <div class="review-section">
+        <h3>Qué está listo</h3>
+        <div class="grid" id="review-ready"></div>
+      </div>
+      <div class="review-section">
+        <h3>Cómo probarlo</h3>
+        <div id="review-steps"></div>
+      </div>
+      <div class="review-section">
+        <h3>Decisiones que requieren mi atención</h3>
+        <div class="grid" id="review-decisions"></div>
+      </div>
+      <div class="review-section">
+        <h3>Pendientes de validación</h3>
+        <div class="grid" id="review-validation"></div>
+      </div>
+    </section>
+    <section class="panel" id="mission-progress" aria-labelledby="progress-title" hidden>
+      <h2 id="progress-title">Avance de la misión</h2>
+      <div id="progress"></div>
+      <p id="dates" class="muted"></p>
+      <div class="row">
+        <p id="refresh-message" class="refresh" role="status"></p>
+        <button id="refresh-toggle" type="button" hidden></button>
+      </div>
+    </section>
+    <noscript><p>Activa JavaScript en el navegador para consultar el seguimiento local.</p></noscript>
+    <p id="preview" hidden>Completa los datos de la plantilla para consultar una misión.</p>
+    <div id="mission-details" hidden>
+      <section class="panel" aria-labelledby="summary-title">
+        <h2 id="summary-title">Resumen ejecutivo</h2>
+        <p id="summary"></p>
+        <div id="scope"></div>
+        <details>
+          <summary>Requerimiento original</summary>
+          <pre class="original" id="original"></pre>
+        </details>
+      </section>
+      <section class="panel" aria-labelledby="narrative-title">
+        <h2 id="narrative-title">Situación de la misión</h2>
+        <div id="narrative"></div>
+      </section>
+      <section class="panel" aria-labelledby="timing-title">
+        <h2 id="timing-title">Tiempos</h2>
+        <div class="grid" id="times"></div>
+      </section>
+      <section class="panel" aria-labelledby="activity-title">
+        <h2 id="activity-title">Actividades</h2>
+        <h3>En curso y en revisión</h3>
+        <div class="grid" id="activities-current"></div>
+        <h3>Pendientes, bloqueadas o interrumpidas</h3>
+        <div class="grid" id="activities-pending"></div>
+        <h3>Completadas</h3>
+        <div class="grid" id="activities-done"></div>
+      </section>
+      <section class="panel" aria-labelledby="agents-title">
+        <h2 id="agents-title">Agentes participantes</h2>
+        <div class="grid" id="agents"></div>
+      </section>
+      <section class="panel" aria-labelledby="criteria-title">
+        <h2 id="criteria-title">Criterios de aceptación</h2>
+        <div id="criteria"></div>
+      </section>
+      <section class="panel" aria-labelledby="risks-title">
+        <h2 id="risks-title">Riesgos, errores, limitaciones y bloqueos</h2>
+        <div class="grid" id="risks"></div>
+      </section>
+      <section class="panel" aria-labelledby="results-title">
+        <h2 id="results-title">Resultados y evidencias</h2>
+        <div class="grid" id="results"></div>
+      </section>
+      <section class="panel" aria-labelledby="events-title">
+        <h2 id="events-title">Cronología de actividades y eventos</h2>
+        <div id="events"></div>
+      </section>
+      <section class="panel" aria-labelledby="documents-title">
+        <h2 id="documents-title">Documentos de la misión</h2>
+        <div id="documents"></div>
+      </section>
+    </div>
+  </main>
+  <!-- Sustituir el marcador entre comillas por JSON válido. Codificar cada < como \u003C antes de insertar.
+       Publicar únicamente los datos autorizados. Mantener los valores como texto y validar los enlaces de revisión. -->
+  <script type="application/json" id="mission-data">{"startedAt":"2026-11-30T11:04:48.4829107-06:00","id":"CAE-012","scope":"Fuentes y portal CAE 2.0, Excel local y emulador demo-cae2. Sin nube, original CAE 1.0, commits ni push.","name":"Plantilla XLSM, guía web y tutor demo","remaining":"15 minutos","risks":["Excel puede bloquear automatización de VBA, y el navegador puede restringir el acceso automatizado."],"hasReport":false,"progress":60,"criteria":[{"result":"Pendiente","name":"Guía y plantilla servidas con rutas verificables. Tutor demo preserva los datos previos y es visible en una consulta. Evidencia por ambiente y pendientes precisos."}],"uncertainty":"Media","summary":"Resolver tres pendientes del portal local: descarga XLSM, documentación web y tutor ficticio visible.","objective":"Resolver tres pendientes del portal local: descarga XLSM, documentación web y tutor ficticio visible.","originalRequest":"Abre una misión para corregir tres pendientes del portal local de CAE 2.0. Revisa primero lo entregado en CAE-008 y CAE-010, las fuentes disponibles y el modelo vigente del backend.\n1. Descarga de la plantilla Excel con macros. En Registro Alumnos/Grupos, reemplaza «Plantilla Excel pendiente» por una descarga funcional del .xlsm de CAE 2.0. Parte de los módulos VBA, las herramientas y la documentación ya migrados. Si el libro todavía no existe, reconstruye una plantilla limpia que conserve los flujos aplicables de alumnos, grupos y horarios. Verifica que se pueda descargar desde el portal y abrir en Excel, que conserve las macros y que los CSV que genere con datos ficticios sean compatibles con la carga actual. Si falta algún insumo, indica exactamente cuál y qué validación queda pendiente.\n2. Documentación web. Habilita «Documentación web» en el menú y enlázala a una guía funcional de CAE 2.0 que se pueda abrir desde el portal local. Reutiliza la documentación migrada y actualiza los pasos que hayan cambiado. Verifica los enlaces y el acceso desde el menú.\n3. Tutor en los datos demo. Revisa por qué el alumno ficticio quedó sin información de tutor. Amplía la carga de CAE-010 para crear un tutor ficticio y vincularlo a un alumno demo según el modelo que usa la aplicación. Conserva los datos demo existentes y permite repetir la carga sin duplicar el vínculo. Verifica que la información se muestre al consultar al alumno en el portal. Si el código actual carece de esa vista o de la lectura del vínculo, identifica el cambio mínimo necesario y documenta lo que implementaste.\nTrabaja exclusivamente en CAE 2.0 y en el emulador demo-cae2. Usa datos ficticios y conserva CAE 1.0 en solo lectura. Quedan fuera los despliegues, los cambios en nube, los commits y el push.\n\nEn la parte superior de la ficha HTML, en «Resumen y cómo probar», deja la URL del portal, la ruta dentro del menú para descargar la plantilla y abrir la documentación, el comando para repetir la carga demo, el nombre o ID del alumno ficticio y el tutor que debo ver. Para cada caso, indica el resultado esperado y si lo verificaste realmente en navegador, Excel o el emulador. Cierra con un enlace directo a esa ficha.","updatedAt":"2026-11-30T11:14:25.7973516-06:00","initialEstimate":"15 minutos","terminal":false,"events":[{"at":"2026-11-30T11:04:48.4829107-06:00","description":"Publicación inicial","agent":"Orquestador","activity":"Registro","result":"Plan registrado","progress":0},{"at":"2026-11-30T11:06:20.0630828-06:00","description":"Fuentes y modelo revisados","agent":"Orquestador","activity":"Fuentes y modelo revisados","result":"CAE-008 conserva módulos VBA y documentación. CAE-010 aporta alumno demo. Se verificó Excel instalado y se delegaron los tres cambios.","progress":20},{"at":"2026-11-30T11:14:25.4150965-06:00","description":"Guía y trabajos de plantilla","agent":"Orquestador","activity":"Guía y trabajos de plantilla","result":"Guía entregada y conectada al menú. La validación del XLSM sigue en curso.","progress":40},{"at":"2026-11-30T11:14:25.7973516-06:00","description":"Tutor y guía verificados en Chrome","agent":"Orquestador","activity":"Tutor y guía verificados en Chrome","result":"Inicio de sesión, enlace en menú, grupo 910 y detalle del tutor 910001 confirmados en navegador y emulador.","progress":60}],"state":"En pruebas","activities":[{"id":"CAE-012-1","name":"Revisar fuentes y contrato","agent":"Orquestador","description":"Revisar fuentes y contrato","dependencies":"CAE-008, CAE-009 y CAE-010","state":"Completado","weight":20,"endedAt":"2026-11-30T11:06:20.0630828-06:00","result":"CAE-008 conserva módulos VBA y documentación. CAE-010 aporta alumno demo. Se verificó Excel instalado y se delegaron los tres cambios."},{"id":"CAE-012-2","name":"Reconstruir plantilla y actualizar portal","agent":"Excel, Frontend y Documentación","description":"Reconstruir plantilla y actualizar portal","dependencies":"Revisar fuentes y contrato","state":"Completado","weight":20,"endedAt":"2026-11-30T11:14:25.4150965-06:00","result":"Guía entregada y conectada al menú. La validación del XLSM sigue en curso."},{"id":"CAE-012-3","name":"Vincular y verificar tutor ficticio","agent":"Backend y orquestador","description":"Vincular y verificar tutor ficticio","dependencies":"Reconstruir plantilla y actualizar portal","state":"Completado","weight":20,"endedAt":"2026-11-30T11:14:25.7973516-06:00","result":"Inicio de sesión, enlace en menú, grupo 910 y detalle del tutor 910001 confirmados en navegador y emulador."},{"id":"CAE-012-4","name":"Validar descarga, Excel y guía","agent":"Orquestador y QA","description":"Validar descarga, Excel y guía","dependencies":"Vincular y verificar tutor ficticio","state":"Pendiente","weight":20},{"id":"CAE-012-5","name":"Publicar ficha y reporte","agent":"Orquestador","description":"Publicar ficha y reporte","dependencies":"Validar descarga, Excel y guía","state":"Pendiente","weight":20}],"estimatedEnd":"2026-11-30T11:19:48.4829107-06:00","agents":[{"profile":"Orquestador","instance":"/root","state":"En ejecución","specialty":"Coordinación","responsibility":"Integración, verificación y cierre"},{"profile":"excel_vba","instance":"/root/workbook012","state":"En ejecución","specialty":"Excel y macros","responsibility":"Reconstrucción XLSM y prueba Excel"},{"profile":"frontend","instance":"/root/portal012","state":"En ejecución","specialty":"Portal","responsibility":"Enlaces del menú y descarga"},{"profile":"docs_react","instance":"/root/guide012","state":"Completado","specialty":"Guía funcional","responsibility":"Documentación web local"},{"profile":"backend","instance":"/root/tutor012","state":"Completado","specialty":"Emulador y tutor","responsibility":"Carga y vista de consulta"}],"hasTask":true,"plan":"Revisar fuentes y contrato, Reconstruir plantilla y actualizar portal, Vincular y verificar tutor ficticio, Validar descarga, Excel y guía, Publicar ficha y reporte","elapsed":"9,6 minutos","narrative":{"current":"Tutor y guía verificados en Chrome","pending":"Completar los hitos siguientes","completed":"Inicio de sesión, enlace en menú, grupo 910 y detalle del tutor 910001 confirmados en navegador y emulador.","doing":"Tutor y guía verificados en Chrome"},"review":{"request":"Habilitar las descargas y la ayuda web del portal, y vincular un tutor ficticio al alumno demo.","ready":[{"title":"Plantilla de carga masiva XLSM","status":"Descarga comprobada en Chrome; validación Excel en curso","links":[{"label":"Descargar XLSM local","href":"http://127.0.0.1:5173/plantillas/CAE2-Carga-Masiva.xlsm"},{"label":"Fuentes y guía VBA","href":"../../integrations/excel/README.md"}]},{"title":"Documentación web","status":"Verificada desde el menú en Chrome","links":[{"label":"Abrir guía local","href":"http://127.0.0.1:5173/documentacion/guia-cae2.html"}]},{"title":"Tutor de alumno demo","status":"Verificado en emulador y en Chrome","detail":"Alumno 910001, grupo 910, Tutor Ficticio CAE-012.","links":[{"label":"Abrir portal","href":"http://127.0.0.1:5173/"},{"label":"Ver script de carga","href":"../../scripts/seed-local-firestore.ps1"}]}],"prerequisites":["Portal, API y emulador demo-cae2 en ejecución. Para trabajar con macros, usa Excel de escritorio y una copia local del XLSM.","Obtén el código ficticio del administrador consultando codigoHash en el bloque CAEUsuariosSistema del script local. Usa únicamente datos ficticios."],"steps":[{"instruction":"Abre el portal local y comprueba el ping de la API. Inicia sesión con el código ficticio obtenido del script.","expected":"Aparece el menú administrativo y el ping devuelve status = OK.","links":[{"label":"Abrir portal","href":"http://127.0.0.1:5173/"},{"label":"Comprobar ping","href":"http://127.0.0.1:5173/api/ping"},{"label":"Abrir script local","href":"../../scripts/seed-local-firestore.ps1"}]},{"instruction":"En el menú, abre Registro Alumnos/Grupos y pulsa Descargar plantilla Excel (.xlsm). Abre la copia descargada en Excel de escritorio.","expected":"Se descarga CAE2-Carga-Masiva.xlsm con las hojas Control, Grupos, Alumnos y Grupos-Horarios. La descarga se probó desde el menú en Chrome.","links":[{"label":"Archivo servido","href":"http://127.0.0.1:5173/plantillas/CAE2-Carga-Masiva.xlsm"}]},{"instruction":"Pulsa Documentación web en el menú administrativo.","expected":"Se abre una pestaña con la Guía del portal CAE 2.0. Verificado en Chrome.","links":[{"label":"Abrir guía","href":"http://127.0.0.1:5173/documentacion/guia-cae2.html"}]},{"instruction":"Repite la carga demo si el vínculo no está presente en la instancia local.","folder":"C:\\ZONAD\\CAE-2.0","command":"Set-Location 'C:\\ZONAD\\CAE-2.0'\n& .\\scripts\\seed-local-firestore.ps1","expected":"Completa los campos demo faltantes del alumno 910001 y conserva los demás documentos. Repetir no modifica un vínculo ya creado."},{"instruction":"En Consulta de alumnos selecciona Grupo ficticio CAE-010 (910), pulsa Buscar y elige Consultar registro en el alumno 910001.","expected":"En Información del tutor aparece Tutor Ficticio CAE-012. Verificado en Chrome y en emulador."}],"validation":{"tested":["Chrome abrió la guía desde el menú, descargó el XLSM y mostró el tutor del alumno 910001.","La repetición de la carga preservó updateTime del alumno tras vincularlo."],"userChecks":["Abrir el portal y repetir los cinco pasos."],"pending":["Reapertura de la versión final en Excel y revisión de los CSV sintéticos."]}}}</script>
+  <script>
+    'use strict';
+
+    const data = JSON.parse(document.getElementById('mission-data').textContent);
+    const find = (id) => document.getElementById(id);
+    const text = (value, empty = 'Sin registro') => {
+      if (Array.isArray(value)) return value.length ? value.join(', ') : empty;
+      return value === null || value === undefined || value === '' ? empty : String(value);
+    };
+
+    function make(tag, value, className) {
+      const node = document.createElement(tag);
+      if (value !== undefined) node.textContent = value;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function fields(values) {
+      const list = make('dl');
+      for (const [label, value] of values) list.append(make('dt', label), make('dd', text(value)));
+      return list;
+    }
+
+    const statusColors = {
+      'Analizando': 'working',
+      'Planificando': 'working',
+      'En ejecución': 'working',
+      'En revisión': 'warning',
+      'En pruebas': 'working',
+      'En documentación': 'working',
+      'Esperando autorización': 'warning',
+      'Bloqueado': 'error',
+      'Completado': 'done',
+      'Completado con observaciones': 'warning',
+      'Fallido': 'error'
+    };
+    const terminalStates = new Set(['Completado', 'Completado con observaciones', 'Fallido', 'Cancelado']);
+    const isTerminal = (mission) => mission.terminal === true || terminalStates.has(mission.state);
+
+    function badge(state) {
+      const color = Object.hasOwn(statusColors, state) ? statusColors[state] : '';
+      return make('span', text(state), 'pill ' + color);
+    }
+
+    function showProgress(container, value) {
+      if (!Number.isFinite(value) || value < 0 || value > 100) {
+        container.append(make('span', 'Avance sin registro', 'muted'));
+        return;
+      }
+      const progress = make('progress');
+      progress.max = 100;
+      progress.value = value;
+      progress.setAttribute('aria-label', 'Avance de la misión');
+      container.append(make('span', value + ' %', 'progress-label'), progress);
+    }
+
+    function documentLinks(mission) {
+      const links = make('div', undefined, 'row');
+      const id = mission.id;
+      if (typeof id !== 'string' || !/^CAE-[0-9]{3}$/.test(id)) return links;
+      for (const [available, label, path] of [
+        [mission.hasStatus, 'Seguimiento', id + '-STATUS.html'],
+        [mission.hasTask, 'Requerimiento', '../tasks/' + id + '-TASK.md'],
+        [mission.hasReport, 'Reporte final', '../reports/' + id + '-REPORT.md']
+      ]) {
+        if (available !== true) continue;
+        const link = make('a', label);
+        link.href = path;
+        links.append(link);
+      }
+      if (!links.childElementCount) links.append(make('span', 'Documentos sin registro', 'muted'));
+      return links;
+    }
+
+    function setupRefresh(active) {
+      const indicator = find('refresh-message');
+      const button = find('refresh-toggle');
+      if (!active) {
+        indicator.textContent = 'Recarga automática desactivada';
+        return;
+      }
+      // Use the address fragment so a local file does not depend on browser storage.
+      const pauseHash = '#recarga-pausada';
+      const isPaused = () => location.hash === pauseHash;
+      let timer;
+      const update = () => {
+        clearTimeout(timer);
+        const paused = isPaused();
+        indicator.textContent = paused ? 'Recarga automática pausada' : 'Recarga automática cada 10 segundos';
+        button.textContent = paused ? 'Reanudar recarga' : 'Pausar recarga';
+        if (!paused) timer = setTimeout(() => location.reload(), 10000);
+      };
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        location.hash = isPaused() ? '' : pauseHash;
+        update();
+      });
+      window.addEventListener('hashchange', update);
+      update();
+    }
+
+    function listCard(title, values) {
+      const card = make('div', undefined, 'card');
+      card.append(make('h3', title));
+      if (!Array.isArray(values) || !values.length) {
+        card.append(make('p', 'Sin registro', 'muted'));
+        return card;
+      }
+      const list = make('ul', undefined, 'list');
+      for (const value of values) list.append(make('li', text(value)));
+      card.append(list);
+      return card;
+    }
+
+    function reviewHref(href) {
+      if (typeof href !== 'string' || /[\u0000-\u001f\u007f\\]/.test(href)) return null;
+      if (/^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]{1,5}\//.test(href)) {
+        try {
+          return new URL(href).href;
+        } catch {
+          return null;
+        }
+      }
+      if (!href || /[:/%?#]/.test(href[0]) || /[:%?#]/.test(href)) return null;
+      const parts = href.split('/');
+      if (parts.at(-1) === '') parts.pop();
+      let depth = 2; // Published mission files live in management/status.
+      for (const part of parts) {
+        if (!part || part === '.' || part.trim() !== part || (part !== '..' && part.endsWith('.'))) return null;
+        if (part === '..') {
+          depth -= 1;
+          if (depth < 0) return null;
+        } else {
+          depth += 1;
+        }
+      }
+      return href;
+    }
+
+    function appendReviewLinks(container, links) {
+      const row = make('div', undefined, 'row');
+      for (const item of links || []) {
+        const href = reviewHref(item.href);
+        if (!href) continue;
+        const link = make('a', text(item.label, href));
+        link.href = href;
+        row.append(link);
+      }
+      if (row.childElementCount) container.append(row);
+    }
+
+    function renderReview(mission) {
+      const review = mission.review || {};
+      const validation = review.validation || {};
+      find('review').hidden = false;
+      find('review-request').textContent = text(review.request || mission.objective || mission.summary);
+      const validId = typeof mission.id === 'string' && /^CAE-[0-9]{3}$/.test(mission.id);
+      if (validId && mission.hasTask === true) {
+        appendReviewLinks(find('review-record'), [{ label: 'Abrir el registro de la misión', href: '../tasks/' + mission.id + '-TASK.md' }]);
+      }
+
+      const ready = find('review-ready');
+      for (const result of review.ready || []) {
+        const card = make('article', undefined, 'card');
+        card.append(make('h4', text(result.title)));
+        card.append(make('p', text(result.status, 'Verificación sin registrar'), 'pill'));
+        if (result.verifiedAt) card.append(make('p', 'Verificado el ' + text(result.verifiedAt), 'muted'));
+        if (result.detail) card.append(make('p', text(result.detail)));
+        appendReviewLinks(card, result.links);
+        ready.append(card);
+      }
+      if (!ready.childElementCount) {
+        ready.append(listCard('Resultados registrados', mission.results));
+      }
+      if (validId && mission.hasReport === true) {
+        appendReviewLinks(ready, [{ label: 'Abrir el reporte final', href: '../reports/' + mission.id + '-REPORT.md' }]);
+      }
+
+      const steps = find('review-steps');
+      if (review.prerequisites?.length) steps.append(listCard('Prerrequisitos', review.prerequisites));
+      if (review.steps?.length) {
+        const list = make('ol', undefined, 'review-steps');
+        for (const step of review.steps) {
+          const item = make('li');
+          item.append(make('p', text(step.instruction)));
+          appendReviewLinks(item, step.links);
+          if (step.folder) item.append(make('p', 'Desde ' + text(step.folder)));
+          if (step.command) {
+            const command = make('pre', undefined, 'review-command');
+            command.tabIndex = 0;
+            command.setAttribute('aria-label', 'Comando para copiar');
+            command.append(make('code', text(step.command)));
+            item.append(command);
+          }
+          if (step.expected) item.append(make('p', 'Resultado esperado. ' + text(step.expected)));
+          list.append(item);
+        }
+        steps.append(list);
+      } else {
+        steps.append(make('p', 'Pasos de verificación sin registrar.', 'muted'));
+      }
+
+      const decisions = find('review-decisions');
+      for (const item of review.decisions || []) {
+        const card = make('article', undefined, 'card');
+        card.append(make('h4', text(item.decision)), fields([
+          ['Qué depende de la decisión', item.depends],
+          ['Qué puede continuar', item.canContinue]
+        ]));
+        decisions.append(card);
+      }
+      if (!decisions.childElementCount) {
+        decisions.append(make('p', 'Sin decisiones para el Product Owner registradas.', 'muted'));
+      }
+
+      find('review-validation').append(
+        listCard('Qué quedó probado', validation.tested || mission.tests),
+        listCard('Qué puedes comprobar', validation.userChecks),
+        listCard('Qué sigue pendiente', validation.pending)
+      );
+    }
+
+    function statusCard(item, title, facts) {
+      const card = make('article', undefined, 'card');
+      card.append(make('h3', text(title)), badge(item.state), fields(facts));
+      return card;
+    }
+
+    function activityGroup(state) {
+      if (state === 'Completado' || state === 'Completado con observaciones') return 'activities-done';
+      if (['Analizando', 'Planificando', 'En ejecución', 'En revisión', 'En pruebas', 'En documentación'].includes(state)) {
+        return 'activities-current';
+      }
+      return 'activities-pending';
+    }
+
+    function renderMission(mission) {
+      find('mission-details').hidden = false;
+      find('mission-id').textContent = text(mission.id);
+      find('title').textContent = text(mission.name, 'Seguimiento de misión');
+      document.title = text(mission.id) + ' · ' + find('title').textContent;
+      find('state').append(badge(mission.state));
+      renderReview(mission);
+      find('mission-progress').hidden = false;
+      showProgress(find('progress'), mission.progress);
+      find('dates').textContent = 'Inicio: ' + text(mission.startedAt) + ' · Última actualización: ' + text(mission.updatedAt);
+      find('summary').textContent = text(mission.summary);
+      find('scope').append(fields([
+        ['Objetivo', mission.objective],
+        ['Alcance', mission.scope],
+        ['Plan de trabajo', mission.plan]
+      ]));
+      find('original').textContent = text(mission.originalRequest);
+
+      const narrative = mission.narrative || {};
+      find('narrative').append(fields([
+        ['¿Qué se está realizando?', narrative.doing],
+        ['¿Qué se ha completado?', narrative.completed],
+        ['¿En qué está trabajando el equipo actualmente?', narrative.current],
+        ['¿Qué actividades faltan?', narrative.pending],
+        ['¿Qué sucederá después?', narrative.next],
+        ['¿Existen errores o bloqueos?', narrative.blockers],
+        ['¿Se requiere alguna decisión del Product Owner?', narrative.decision],
+        ['¿Cuándo se estima que terminará la misión?', narrative.eta]
+      ]));
+
+      for (const pair of [
+        ['Duración inicial estimada', mission.initialEstimate],
+        ['Tiempo transcurrido', mission.elapsed],
+        ['Tiempo restante estimado', mission.remaining],
+        ['Hora estimada de finalización', mission.estimatedEnd],
+        ['Incertidumbre de la estimación', mission.uncertainty],
+        ['Finalización real', mission.endedAt],
+        ['Duración real', mission.actualDuration],
+        ['Comparación entre estimación y duración real', mission.comparison]
+      ]) {
+        const card = fields([pair]);
+        card.className = 'card';
+        find('times').append(card);
+      }
+
+      for (const activity of mission.activities || []) {
+        const title = text(activity.id) + ' · ' + text(activity.name);
+        const weight = Number.isFinite(activity.weight) ? activity.weight + ' %' : activity.weight;
+        find(activityGroup(activity.state)).append(statusCard(activity, title, [
+          ['Descripción', activity.description], ['Responsable', activity.agent],
+          ['Dependencias', activity.dependencies], ['Ponderación', weight],
+          ['Inicio', activity.startedAt], ['Finalización', activity.endedAt],
+          ['Resultado', activity.result], ['Errores o bloqueos', activity.issues]
+        ]));
+      }
+
+      for (const agent of mission.agents || []) {
+        find('agents').append(statusCard(agent, agent.profile, [
+          ['Especialización', agent.specialty], ['Instancia', agent.instance],
+          ['Actividad asignada', agent.activity], ['Responsabilidad', agent.responsibility],
+          ['Resultado', agent.result], ['Tiempo de ejecución', agent.duration]
+        ]));
+      }
+
+      for (const id of ['activities-current', 'activities-pending', 'activities-done', 'agents']) {
+        const container = find(id);
+        if (!container.childElementCount) container.append(make('p', 'Sin registros en esta sección', 'muted'));
+      }
+
+      const criteria = mission.criteria || [];
+      find('criteria').append(criteria.length
+        ? fields(criteria.map((criterion) => [text(criterion.name), criterion.result]))
+        : make('p', 'Sin registro', 'muted'));
+
+      find('risks').append(listCard('Riesgos identificados', mission.risks), listCard('Errores, limitaciones y bloqueos', mission.issues));
+      for (const [title, values] of [
+        ['Resultados obtenidos', mission.results], ['Evidencias', mission.evidence],
+        ['Archivos afectados', mission.files], ['Pruebas ejecutadas', mission.tests],
+        ['Decisiones', mission.decisions]
+      ]) find('results').append(listCard(title, values));
+
+      const timeline = make('ol', undefined, 'timeline');
+      for (const event of mission.events || []) {
+        const item = make('li');
+        const card = make('article', undefined, 'card');
+        const progress = Number.isFinite(event.progress) ? event.progress + ' %' : event.progress;
+        card.append(make('h3', text(event.at) + ' · ' + text(event.activity)), make('p', text(event.description)));
+        card.append(fields([['Responsable', event.agent], ['Resultado', event.result], ['Avance registrado', progress]]));
+        item.append(card);
+        timeline.append(item);
+      }
+      find('events').append(timeline.childElementCount ? timeline : make('p', 'Sin eventos registrados', 'muted'));
+      find('documents').append(documentLinks(mission));
+      setupRefresh(!isTerminal(mission));
+    }
+
+    if (typeof data === 'object' && data !== null) renderMission(data);
+    else find('preview').hidden = false;
+  </script>
+</body>
+</html>

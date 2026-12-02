@@ -1,0 +1,1074 @@
+{
+  "mision": "CAE-008",
+  "fase": "L0 cerrado: selección registrada antes de escribir fuentes; resultados incorporados tras verificación",
+  "rama": "main",
+  "commit": "19e3fa9a78a762e02184f2d730cc8761f81524fe",
+  "fuente": "C:/ZONAD/zdRegistroAlumnos (solo lectura)",
+  "archivos": [
+    {
+      "componente": "firmware",
+      "origen": "arduino/lectorRegistraAlumnos/README.md",
+      "destino": "firmware/lectorRegistraAlumnos/README.md",
+      "blob": "1128e17f41ac263e8fcd1e5de9e314df72a6c3c0",
+      "tratamiento": "sanear y dejar red inactiva",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "ef33df59ce63826b5356e6fb75ee03dfc3fe15d1a9555ea3630bbbb7fd128656"
+    },
+    {
+      "componente": "firmware",
+      "origen": "arduino/lectorRegistraAlumnos/lectorRegistraAlumnos.ino",
+      "destino": "firmware/lectorRegistraAlumnos/lectorRegistraAlumnos.ino",
+      "blob": "34306e7df4873e95aa98efca47264754cdca7c7d",
+      "tratamiento": "sanear y dejar red inactiva",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "ba90e85329aeb20130da4d275105b30cbbea640d4fbea37f55741f8d14ead050"
+    },
+    {
+      "componente": "documentación",
+      "origen": "documentacion/cetis117/Manual_Operacion_CAE_Version_2_0.html",
+      "destino": "docs/react/OPERACION_LEGADO.md",
+      "blob": "6075bf172694af27e51118541f233348fd4d5159",
+      "tratamiento": "reconstruir guía editable sin contenidos operativos",
+      "resultado": "reconstruido desde el documento de origen y contrato",
+      "sha256Destino": "04696a82ff27b81533341ace8c7f595102d3cd359567153030b5aac54e55d448"
+    },
+    {
+      "componente": "documentación",
+      "origen": "documentacion/servicios/Servicios_REST_CETIS117.html",
+      "destino": "docs/api/REST_LEGADO.md",
+      "blob": "5e852132150d83491906133a8150057bed7103e4",
+      "tratamiento": "reconstruir referencia editable sin valores operativos",
+      "resultado": "reconstruido desde el documento de origen y contrato",
+      "sha256Destino": "76bc9a49580da1b7b271f82b810707b38cb09b9e69d3a64771eb5c7f140bb7d3"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/README.md",
+      "destino": "frontend/README.md",
+      "blob": "08aba3fccbf5ce79b551c615cb1de805c1aa0569",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "9779be84eebf4a8428923f16341d55bc444221ac2b30b4d5278ebbd59c6493f0"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/index.html",
+      "destino": "frontend/index.html",
+      "blob": "37316d185d791ce530946b9810c2a60759c1b106",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "477b850d0a45e62e8a6981c82a1701f5d09d14058ba50e73f9e714fc1b1fffcd"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/package-lock.json",
+      "destino": "frontend/package-lock.json",
+      "blob": "027f5136ddfc5fd9ff20ce812900a5714d2b510f",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "8648c16315284ee79341d7d89c5c09caa741cc92cb9e0a1cf324af230e3a09b4"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/package.json",
+      "destino": "frontend/package.json",
+      "blob": "dec35e965887d200a146be618f9d6e2f0b39d9b7",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "222f185db3aa0e3b6be367195d02250f357ad0ae01e65e6fb1209a65d50a4a87"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/postcss.config.js",
+      "destino": "frontend/postcss.config.js",
+      "blob": "2e7af2b7f1a6f391da1631d93968a9d487ba977d",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "190c877db466995bf1482f4a16abd06e04a89ede3119341e2a86ff96e1737b27"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/App.jsx",
+      "destino": "frontend/src/App.jsx",
+      "blob": "ed053a79297aebb77bc4734386d1be3e237d0112",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "2c443d9f121ba9032e117daedd97db810ca8180fdb2467d9a032ab4dac4d518c"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/api.js",
+      "destino": "frontend/src/api.js",
+      "blob": "e15de220d4b7112169a0b38ca7b65409e78997e4",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "c67401c2b538fa9de804d682dfb89c7bcf6534bcf1d42bd3e825dbed7b1a697c"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/AdminDashboard.jsx",
+      "destino": "frontend/src/components/AdminDashboard.jsx",
+      "blob": "474082672e202114fc6a7254b4d03265da127556",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "ebfe64317646344816055b36770d710514a1f7f9f00db9fd7599a6b2f9b91205"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/AdminStudents.jsx",
+      "destino": "frontend/src/components/AdminStudents.jsx",
+      "blob": "41fb7d15beb0a3b771637aedc85aa406b5b77d7a",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "c437afe24ed4c1b253f882777d1318fe0489b33b21f6333164d1e3824b569589"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/AttendanceTable.jsx",
+      "destino": "frontend/src/components/AttendanceTable.jsx",
+      "blob": "a27206a68c86ecb8bbbcb4258ef9c586e63e1d11",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "9fddfafbc5db318b8300b2ae6983b4323a288f686d398787aea7eb901f7d652c"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/AuthorizationModule.jsx",
+      "destino": "frontend/src/components/AuthorizationModule.jsx",
+      "blob": "44016c61c257d4d640ab796d052cc59191f48558",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "ed64d08d17b38a2ca915868c02be3ea0e184ece00a9276cc9fec736975c1f8df"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/CatalogRegistration.jsx",
+      "destino": "frontend/src/components/CatalogRegistration.jsx",
+      "blob": "547657608ea7c23731517b2fb2b3228405e29628",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "9e5034d89d0f15144027306e88f570ff0dc4c301791c1e70f9b29d6f55f0e036"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/GeneralExitModal.jsx",
+      "destino": "frontend/src/components/GeneralExitModal.jsx",
+      "blob": "104b6bec3665173090b629ac2c436a2847eaa6c6",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "bc011f7ead1179a69ff6b0839ab49cef2ce1d40be5fae50e0d601c17be0204b2"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/GroupStatusModule.jsx",
+      "destino": "frontend/src/components/GroupStatusModule.jsx",
+      "blob": "3568eb9d8acfb70122e2896d2250274008ac4b88",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "c9f7e59921cf461546e16cb0193bfe88a5511eecc848e2ea44ac1c2af011a2fa"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/Header.jsx",
+      "destino": "frontend/src/components/Header.jsx",
+      "blob": "a54d2cad0ab4a2e9805f3763cef03d2ebab0c3c7",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "11fef56351f0c2b4b6de32814d8db24386765c5b536d14b417366365f6ec417d"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/Icons.jsx",
+      "destino": "frontend/src/components/Icons.jsx",
+      "blob": "a97300f622ae11fec87a7038d09fb4287ee563a3",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "d203017b0a35dbdb52488152395f3152e32af12b962397288642a7d0f01a9ce3"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/LoginView.jsx",
+      "destino": "frontend/src/components/LoginView.jsx",
+      "blob": "1c147a827e0435a6e71adcf22605be6270accacb",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "2ec39ed8163dfa48f572236527e29b84d7b57d97911fc9608143e75fb53c7421"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/MonitoringModule.jsx",
+      "destino": "frontend/src/components/MonitoringModule.jsx",
+      "blob": "05f91ebe831b8b4af40c1fa38db05e95f556d5d0",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "ce1da756e70b4662b81383697d913bc2c2ada1ee591c2560b4e28026c86a2818"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/RetardosModule.jsx",
+      "destino": "frontend/src/components/RetardosModule.jsx",
+      "blob": "52d55bb874797a4a9dcaea96d1a38a6d7d2367c8",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "8126f32484443b7aefa0d61e892b3c4e96acf6ce63ccf27f6fb1a56e446e94fa"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/StudentSummary.jsx",
+      "destino": "frontend/src/components/StudentSummary.jsx",
+      "blob": "603e9ba64091c3136e9b3f07e857ba94b0c1b550",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "7daf94f42e8b5d09c69af8df5b0e6be7cb68d6521eccdf4ec2c892ae264a12f9"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/SuspensionsModule.jsx",
+      "destino": "frontend/src/components/SuspensionsModule.jsx",
+      "blob": "d0093263ba5ddd4915ae2ecf74f1a3fb9795bb52",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "68be8f758c873156d104484e62956bad2553c6a1950e99b8cca43e4368b05b00"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/SystemUsersModule.jsx",
+      "destino": "frontend/src/components/SystemUsersModule.jsx",
+      "blob": "7e499675c96c24219b5e2b3bce2b202a6155f86a",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "9e513cde0281c8baf3f1c8b656c7033ca067a86e14883030ea6aec0a23defd90"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/components/TutorDashboard.jsx",
+      "destino": "frontend/src/components/TutorDashboard.jsx",
+      "blob": "992d4c31703d5c71ca9a59d053404cd6134df55c",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "08dcd2c5ffcc3447835dc9a43b2c6ebe8e6a92221351047a2f9ce2cb6e8e4dc3"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/index.css",
+      "destino": "frontend/src/index.css",
+      "blob": "2dca9ef419a0ffd30e89459d5571154256d5be96",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "baeb7c90f56a972d967f98bf9324de21c38ed86810d488c8d5d251823df9987c"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/main.jsx",
+      "destino": "frontend/src/main.jsx",
+      "blob": "5cc599199a209194402afe8d3ae5ca1e39bc427c",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "402859ac133ba51eb4d9d4a449c732442252c0e83b2027aa9610cfe9374fc078"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/utils/dateFormat.js",
+      "destino": "frontend/src/utils/dateFormat.js",
+      "blob": "e9042c656f785f6797d8df4b1574331c7a4e79cb",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "1ade9e9f477b564e0ee30fa0241bc11ce54ea9634b808bef75eb3fd008b41a9e"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/src/utils/usuarioSistema.js",
+      "destino": "frontend/src/utils/usuarioSistema.js",
+      "blob": "e533a678c1fb0c2a4b6cdedcfa27cb049bca609a",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "3bb00c6ec70aee92c4c7c8dcbefe8c5870b8361c67b2d64e25864890510bb49e"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/tailwind.config.js",
+      "destino": "frontend/tailwind.config.js",
+      "blob": "cbc055521f37db408ca8df0081d0a7791414df00",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "4d0314787bc305c43e1a3b4dbacddaf51c272b890db28d70b24bf88e45551c6c"
+    },
+    {
+      "componente": "frontend",
+      "origen": "fe/cetis117-registro-alumnos-react-v1/vite.config.js",
+      "destino": "frontend/vite.config.js",
+      "blob": "abccf69e99e99b304d7cc6ad393f07474d9708aa",
+      "tratamiento": "copiar o neutralizar configuración local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "87cad177a8d9c5ec1e4907e725c3348bafd271cfdb5fdf96910a6fba3ab6bbaf"
+    },
+    {
+      "componente": "infraestructura",
+      "origen": "firebase.json",
+      "destino": "infrastructure/firebase/firebase.json",
+      "blob": "aa27daf61e16f04881c92a5b4f01cbfe0ed4f4dc",
+      "tratamiento": "adaptar definición local sin alias de proyectos",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "c547619072531a4ca55f064d80264267c3e535b7d61a02901c5e3e4b2bde9729"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/.gitignore",
+      "destino": "integrations/excel/.gitignore",
+      "blob": "6d6962b69228e8db0a90c07fe35e3cc1c62e8cc0",
+      "tratamiento": "revisar documentación y exclusiones",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "914c731b93f6c8cbb088bbb6bcc2ce1a8d0c8f5e06de56e6cfd61c87d2901f65"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/HorariosGruposCSV.bas",
+      "destino": "integrations/excel/vba/HorariosGruposCSV.bas",
+      "blob": "ad387242930ae51ff0a7780483ae4038aeea5cd1",
+      "tratamiento": "revisar macro fuente",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "a1c7993c92bc9e94d2bc9b151376e7fffabf15bf73e68194ae6aecd755772bc6"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/ImportarAlumnosCSV.bas",
+      "destino": "integrations/excel/vba/ImportarAlumnosCSV.bas",
+      "blob": "c2f68ecda098904d7b87070105452151e46f3cc7",
+      "tratamiento": "revisar macro fuente",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "5f93239cfea4c5784e95da760e06a598f129215b93a0cb2f4b241ed6c3e455d3"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/ImportarGruposCSV.bas",
+      "destino": "integrations/excel/vba/ImportarGruposCSV.bas",
+      "blob": "0dc14620f45f8e8bb153213f2e4c3d7044baf813",
+      "tratamiento": "revisar macro fuente",
+      "resultado": "copiado con normalización de fin de línea",
+      "sha256Destino": "b32c0b1fcb6579c184a1fd8d1781ee1c5a2c1f5e2aac5225a1dab068cbd01662"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/README.md",
+      "destino": "integrations/excel/README.md",
+      "blob": "89d69019d8acade1c75f3b8ec8f66b5b2c97fa6b",
+      "tratamiento": "revisar documentación y exclusiones",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "95eb9ed30175cc32931f0ba64cc356efb8d5e9ec0ac7a39a5e4ec66dc6350c04"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/add-import-grupos-button.vbs",
+      "destino": "integrations/excel/tools/add-import-grupos-button.vbs",
+      "blob": "73c7d3fb289202b7d7b6c9a52bf7005a0cedfb5d",
+      "tratamiento": "revisar rutas y uso local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "04c5f7a81da0c39daba8241a29e19d6fa7752ddc9ce8e95e68c1b7ff4d14a142"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/inspect.vbs",
+      "destino": "integrations/excel/tools/inspect.vbs",
+      "blob": "4969ebda0bd1583b9d40b2849b990b329965bfd4",
+      "tratamiento": "revisar rutas y uso local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "08f77510a5861b59ead66f65c55c1bc24b74fa3fe6865a8dd5197bebe61718be"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/install-horarios-grupos.vbs",
+      "destino": "integrations/excel/tools/install-horarios-grupos.vbs",
+      "blob": "9d6d82aa450c8e10592fc195a4c07760f40f9952",
+      "tratamiento": "revisar rutas y uso local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "8e0000454ddc4134d0ccd723fb1235f527e3755f04cf1b9ee00f558b214dd621"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/install-import.vbs",
+      "destino": "integrations/excel/tools/install-import.vbs",
+      "blob": "5890c8847037b46e1a9fdfc44e31c30258ab1e59",
+      "tratamiento": "revisar rutas y uso local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "d69bfedc8c92511c75960558d092bf700f78c5dfc3438f0df00c999b443dd4ca"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/render-control.vbs",
+      "destino": "integrations/excel/tools/render-control.vbs",
+      "blob": "fb39e957a671bcc78e1dca662586d3d037d4d1ee",
+      "tratamiento": "revisar rutas y uso local",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "f2e6b5da1e6fa1fe929881f298472772b42fd3ae9277d8c40a9b180e38d76e39"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/test-excel.vbs",
+      "destino": "tests/excel/test-excel.vbs",
+      "blob": "2bc0eb5635689afb61cf3d163b99c06d3dca71bb",
+      "tratamiento": "adaptar a datos sintéticos",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "09505510a1ff19b315fbb62db47a147aa15edcad9f09316edaa34186ec6af52d"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/test-horarios.vbs",
+      "destino": "tests/excel/test-horarios.vbs",
+      "blob": "a0d5bd7ce07a921bbf7743dcdcc6f7379552be4c",
+      "tratamiento": "adaptar a datos sintéticos",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "965e828a6ce7e4975bee5ee953819906d9aeaddaac4faa2f96e8ee25f8bddcf8"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/test-import-grupos.vbs",
+      "destino": "tests/excel/test-import-grupos.vbs",
+      "blob": "224c1af446f565a3d40febf628510621c68e63f9",
+      "tratamiento": "adaptar a datos sintéticos",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "da0dd47dba2872835e5e24d5dab5ca6c757795761969518998e9f76532034b7b"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/test-parser.py",
+      "destino": "tests/excel/test-parser.py",
+      "blob": "a4bfc6b8a535ff3e109ac58b5964957012598870",
+      "tratamiento": "adaptar a datos sintéticos",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "b1b9e11781a4b363f2cc57c0998d3b6a9335f525ec532ad7f14f365140e3c4c5"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": "scripts/xlsm/verify-workbook.vbs",
+      "destino": "tests/excel/verify-workbook.vbs",
+      "blob": "6d453e019102785205949549a7aeda3e62e462de",
+      "tratamiento": "adaptar a datos sintéticos",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "f74d19943cecdbb76fa75a8af8fd0fbbc0be00804a031dd9b0198da8937c283f"
+    },
+    {
+      "componente": "infraestructura",
+      "origen": "services/cetis117-asistencia-v3/.gcloudignore",
+      "destino": "infrastructure/backend/.gcloudignore",
+      "blob": "2f7896d1d1365eafb0da03d9fe456fac81408487",
+      "tratamiento": "adaptar para construcción CAE 2.0",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "4f06707871feeb997820354fbec7c8bc365fac7bc943f68ef4cd078410463b20"
+    },
+    {
+      "componente": "documentación",
+      "origen": "services/cetis117-asistencia-v3/ALTAS_INDIVIDUALES.md",
+      "destino": "docs/api/legacy/ALTAS_INDIVIDUALES.md",
+      "blob": "99e005c5cf293c04b860716872aadf74944bbc36",
+      "tratamiento": "transcribir y sanear semántica técnica",
+      "resultado": "reconstruido desde el documento de origen y contrato",
+      "sha256Destino": "8f50aed3a784cd8cb1bf4aed1c9cf6a0fd919d00d94c2fcf6c19ed4cbafc0d08"
+    },
+    {
+      "componente": "infraestructura",
+      "origen": "services/cetis117-asistencia-v3/Dockerfile",
+      "destino": "infrastructure/backend/Dockerfile",
+      "blob": "8fe9c61560ad7c495875bf6310c724afe111bdda",
+      "tratamiento": "adaptar para construcción CAE 2.0",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "bfba93b3feda76dc20c97b4fffc12fb0ce6f9f2500bdf18442e5b218139a4fcf"
+    },
+    {
+      "componente": "documentación",
+      "origen": "services/cetis117-asistencia-v3/EXPORTACION_ALUMNOS.md",
+      "destino": "docs/api/legacy/EXPORTACION_ALUMNOS.md",
+      "blob": "9e69fb85d21cf1853f9941eed3b98049fa0fd96c",
+      "tratamiento": "transcribir y sanear semántica técnica",
+      "resultado": "reconstruido desde el documento de origen y contrato",
+      "sha256Destino": "047db1391d3a4bdfe8cff21ba11e5253a658174937f2e38c4e9c020718434945"
+    },
+    {
+      "componente": "documentación",
+      "origen": "services/cetis117-asistencia-v3/EXPORTACION_GRUPOS.md",
+      "destino": "docs/api/legacy/EXPORTACION_GRUPOS.md",
+      "blob": "4b9b74859d0a4438a5ef4c23508a952864443640",
+      "tratamiento": "transcribir y sanear semántica técnica",
+      "resultado": "reconstruido desde el documento de origen y contrato",
+      "sha256Destino": "3709892f6a18eb88a84f0ee48add3e43fe2e3bbac7312211c0a73940a6bf1e42"
+    },
+    {
+      "componente": "documentación",
+      "origen": "services/cetis117-asistencia-v3/HORARIOS_GRUPOS.md",
+      "destino": "docs/api/legacy/HORARIOS_GRUPOS.md",
+      "blob": "38621245fe6b30655a9994904c812345f6354522",
+      "tratamiento": "transcribir y sanear semántica técnica",
+      "resultado": "reconstruido desde el documento de origen y contrato",
+      "sha256Destino": "12d18603ef20cfdffe9961af00c28387b7299b9b580fcf52d2e334695d01758f"
+    },
+    {
+      "componente": "documentación",
+      "origen": "services/cetis117-asistencia-v3/IMPORTACION_CSV.md",
+      "destino": "docs/api/legacy/IMPORTACION_CSV.md",
+      "blob": "72f24db89cc706821686ba6ef19ec435ca0e93a7",
+      "tratamiento": "transcribir y sanear semántica técnica",
+      "resultado": "reconstruido desde el documento de origen y contrato",
+      "sha256Destino": "d04917335043af5922c31e2f8ddb81d99c83c39550405c2a0fb9c00f5bb8043f"
+    },
+    {
+      "componente": "documentación",
+      "origen": "services/cetis117-asistencia-v3/README.md",
+      "destino": "docs/api/legacy/README.md",
+      "blob": "848917f51a7c14d82db09552c1d529ce1bf56d51",
+      "tratamiento": "transcribir y sanear semántica técnica",
+      "resultado": "reconstruido desde el documento de origen y contrato",
+      "sha256Destino": "792692507fef8bf078009450533e6f8e1d840c439860bbda5288b02efb8395b2"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/pom.xml",
+      "destino": "backend/pom.xml",
+      "blob": "8c37485e4484ce54b9b5e9a6970f6a354048b235",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "719fcf6e7d0d47e58ac6423fbdaa20446ddd700ba76d0993ebc448d71c0841e2"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/AsistenciaApplication.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/AsistenciaApplication.java",
+      "blob": "c544bfe671910af79678ebbb64d5be5dcf02e427",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "42f81a5db6667a10131ab633aac6d56e3cec8f86722464dbd2928777e24ce718"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/config/FirestoreConfig.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/config/FirestoreConfig.java",
+      "blob": "c6792b4d3b9458e776beb949e732df186fdd17dd",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "f396c740b3276e7b0acb3469fd442fbcf90d7f981faa842968f8f973fcf0b6af"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/AccesoController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/AccesoController.java",
+      "blob": "bebbdfe8e2cde10c02c6ed8bdb8b6307590ef5d8",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "d5881cef7202254166b979873f1c83b84a0ce8cae095c7f890576475210777e2"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/AlumnoController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/AlumnoController.java",
+      "blob": "4cbd7f0713f95e779cd341c665b37e47fcf1a006",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "c3ae5951b0167dacc7575eef2877ccd3b21328dc54dcb42d25fd9a6f3a4a11bb"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/ApiExceptionHandler.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/ApiExceptionHandler.java",
+      "blob": "7d37b498ba68e502472eaf9cf8044745bb340962",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "47db6fe31c26381f7a406e815d8372385965d84a686fdd9b30cffe84069cc0f3"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/AsistenciaController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/AsistenciaController.java",
+      "blob": "b35b8e835ac48192558c56afd80940864f393459",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "981550a7396f827a2913714efffd8d37e1e9577da405caad8d919c38745a77a9"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/AutorizacionController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/AutorizacionController.java",
+      "blob": "0fbe19cb33b7f9c42babbd4811229044ef9f8aa0",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "a78f964c30e7a43405260f7a19306b511ac3c19cd0e1d54d979d4f31cd017548"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/DatosController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/DatosController.java",
+      "blob": "66b5381d7c01a913ba083235774d01e895239d6f",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "e4a9c85d388e346309b70b63202136137cde52a2ab0c6257a727ab43187080d0"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/ExportacionAlumnosController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/ExportacionAlumnosController.java",
+      "blob": "fb06291f8c4312cbcaf86c6b6db29013e9e3a799",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "72010f605bfc16d9dd087695a69a48ea038ea821efd674447b3a76f69995313b"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/ExportacionGruposController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/ExportacionGruposController.java",
+      "blob": "5d144abfdc92b44ec9e1ad93af7683825bc4f93b",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "c6a481d59adda386da586c4b5cfb442a9af44295c94ead704cd532820bdcf089"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/GrupoController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/GrupoController.java",
+      "blob": "c0347fe2924f27063f97dda4c495cce56fd367e8",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "9735c0033691fa6fad0d52f748d558744f286903defb3a8a198ee7ed7a91aaef"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/HorarioGrupoController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/HorarioGrupoController.java",
+      "blob": "1817f24df0f3aa7a48e326c6ba89772a1838d2e5",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "4256429628b4c3f4430564f3f4cdcb76c50f7ae43c4510c328d61e6474550e50"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/MonitoreoController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/MonitoreoController.java",
+      "blob": "43d8f3a5699712fa9f731c7526401e05b1b49964",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "2aac22caeab4fbc6d98f1d34f91cf32639af90b8d6beb1f6a9a47be45bb90ec1"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/PingController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/PingController.java",
+      "blob": "12400e92b73c909dd04c27dbf92e444ac9e7b483",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "4cfe02ffdb85b2b1aef0a53f0984315fa5a1330ba790bbef5238a863e3dc61b7"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/RegistroController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/RegistroController.java",
+      "blob": "4a9b8c3083ebcea50b8080ee56149a469baa081f",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "cad55f1de5f593822db5af7731fd008691c99e9bcc94cc735b04e8767dd5098b"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/SuspensionController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/SuspensionController.java",
+      "blob": "f4360ec8ba0c1e6fad0c1a8071b62e35a211ff97",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "f4b9edf722539c06a7f3f30f4a6dd850e80d47ee36fabb1aeeaea950fe20af9b"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/controller/UsuarioSistemaController.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/controller/UsuarioSistemaController.java",
+      "blob": "96f300863d9d321bfe1328a2f42662e58892ecad",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "ec2fb3d0ff2cf4532e41e1fef53e9613e1b8d401dbecccb2cf1e97e29c2348f6"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/AccesoResponse.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/AccesoResponse.java",
+      "blob": "9086cb6e2173fdbaf06e5fa1b0c220daf6905348",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "2cedbbc64dbfb76737af87bee3c4b021e6d5b0eef05df5c14ee973fe6faf62b8"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/ActualizarUsuarioSistemaRequest.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/ActualizarUsuarioSistemaRequest.java",
+      "blob": "6a702a188ea303c423d448c26146bb1779a1dcd5",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "b068d25b9451847feb34ea5e8e372c1f4351079fb4e28399611abe4ce17d11ca"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/AsistenciaResponse.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/AsistenciaResponse.java",
+      "blob": "8b038c9292e18c09a79e5ab9c53aaca7fb8331da",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "77aabc8854562632e0117d2b7161e2eeb56af4df68aa26f245195a0c372c121d"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/ConsultaAlumnoResponse.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/ConsultaAlumnoResponse.java",
+      "blob": "ae09cc2a33d14f6b77a0cb5aea3e81af932a167b",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "df2d0546526dc6066e26942bf45b325c963e143d265525837f59bf6ae7a30323"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/ConsultaRegistroDto.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/ConsultaRegistroDto.java",
+      "blob": "f3f825bd79e1c4c0db3005092a5044fb5a8ce3e9",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "79bbad75cf07db0c4ac41559bd87afbc2798f8262ab79c63403fe9d4036f6090"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/CrearAutorizacionRequest.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/CrearAutorizacionRequest.java",
+      "blob": "157b2c609efa68d093ef1e40dfafabf75d41e88d",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "3cde54e1f316793c1a49296db986817fd2f1fe291b2f7b0120c10883be740fc8"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/CrearSuspensionRequest.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/CrearSuspensionRequest.java",
+      "blob": "32e3241b0ab21980fde7d7ff5bdc5d775ac23802",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "0e9782bf2b8d2219c0ab72bd86e6223280f81fa11d2de4294f74796882ab839d"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/CrearUsuarioSistemaRequest.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/CrearUsuarioSistemaRequest.java",
+      "blob": "dc89c0147f95c1a8c74029929f40c36de33db6c9",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "cfaac030c83e3ce5465b92646db32493400852e62117deb0d2b060efc0d912cc"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/GrupoResponse.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/GrupoResponse.java",
+      "blob": "7d7657b52a8435739822f4f28da1cf14f0a8cd27",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "57f3df4786fde007ceaa0bb129a1daae339dad4a64bf0c408b0bf3d45579983f"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/RegistroHuellaRequest.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/RegistroHuellaRequest.java",
+      "blob": "7c05bc47291efc7f4cd59c1bff5d9f883e725cd4",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "bcef4358e9c4c4a94a55cc72f0e413c5780dec5ca5438868df5b1280c49279fb"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/SuspensionResponse.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/SuspensionResponse.java",
+      "blob": "6b28fd8d88c02da1e3cb2c14205c6b8f3c2cdfe3",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "342b3e14b2557906cea9c3d2aea5d1d87ccc6f2359c7fa96dfb5ec7073516b39"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/dto/UsuarioSistemaResponse.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/dto/UsuarioSistemaResponse.java",
+      "blob": "9fa6f79f0f093a877742150db28f5dda05794d9d",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "3e2d7fa88031a2500bcaced5402ff1c898507c4af03b233e68932241050cced3"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/AccesoService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/AccesoService.java",
+      "blob": "8988efcbbf4febfa5cd0559ce3d772e2651a349b",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "59a0ac0ff66dfa7dd8629c27c0a04e31a2b5443d7c9a47031a5e9da9a5fe3afd"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/AdministracionUsuarioSistemaService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/AdministracionUsuarioSistemaService.java",
+      "blob": "4ca166a4886f7299b905baa75f983d6fff684504",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "3369bffa844b6b6ecbf10e8b5bae7284cce819097b7ba25175d4ee40c9e6fbe7"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/AlumnoService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/AlumnoService.java",
+      "blob": "5851cbc7501d0ee629657b62fb67c29f1ec16b2f",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "d53ba887770d74da8be6164ad3356b3f19ca7c742f609e98e55eb2b45338ebd8"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/AsistenciaService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/AsistenciaService.java",
+      "blob": "e63b960cbb00df6ef271dac1831d384865607ce6",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "965a9504ecfdeae9acc8f5ac0a3c3b91bf16eb36bbfa159d53f039e9c0f097a2"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/AutorizacionService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/AutorizacionService.java",
+      "blob": "05f7fd81cbd5b293cb84840ad3de5e1fc59f4c89",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "4ddaf72a491aa839aa668183fb0b327b27d9b53a02548988dcd18b4b3dcabd0a"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/ConsultaService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/ConsultaService.java",
+      "blob": "6a3161f9c8e1f1561489532b2432030054fd377b",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "765f068bcce410d950db7ee9d94a26353b8ab0c27ad15636a9cdcdb114722ff9"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/ExportacionAlumnosService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/ExportacionAlumnosService.java",
+      "blob": "bfa278c21c0c3e39b4fa9968bf9ffbfe129183c7",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "b6110bf7d11ad9c91ab3f70baa4397fb7de535a8a7de212475c7ebace164b45d"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/ExportacionGruposService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/ExportacionGruposService.java",
+      "blob": "9c42ce0bfdec5732e3a57e2dd1b53c84495528f5",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "9d1c17da52385ecb9cc052dab0e1516f1ada03272f0d86fca261542a583801b3"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/GrupoService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/GrupoService.java",
+      "blob": "04490e5487a4696077560060b3e48a1bf9678676",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "93105a061f7684873a696a233dac654db2795ebf23a45c50d6a8f847e5105733"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/HorarioGrupoService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/HorarioGrupoService.java",
+      "blob": "26afb34b20bfeab29f48795b65a00fcd7aa61bbc",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "730e529edf4138bd5be47fb40756b3513cd406434644890013d7ded6f66a371e"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/ImportacionService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/ImportacionService.java",
+      "blob": "64f471ceb8ccb6449f69fc764010650310eae240",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "d5da888061d3ddc3dd2e47ab2b66b1d8035ea3dd7a472790fb4ded2765c09db1"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/LimpiezaService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/LimpiezaService.java",
+      "blob": "0bb2b4127871f65c3ad15526f9db44123db9f0af",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "385bef3c8cbdca95787c83b9d2f69c5875b43e0c3a4b43803676eb9a48d0519d"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/MonitoreoService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/MonitoreoService.java",
+      "blob": "b2e9ced2e77841f55bd2857e8726d7988261bda9",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "8b30a00bbb2107ef0385cb2c8474038823be8c9d9a7b2da2deb9c65d2673fec5"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/RetardoService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/RetardoService.java",
+      "blob": "c73c3a491e6d75b3ce3bdbe86fabbdc257410f6a",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "3cc3b363f08c1ebe53f4ef114421a646ef5c69f2512247a06b305bb3e941f2c6"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/SuspensionService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/SuspensionService.java",
+      "blob": "39fd22a50c457f0b3b9cbf3edd5adefc6a0542e0",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "dfda63f80dbf782032cbcd0f288b83b1e5401751e310bcac27e711a345abb1fb"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/SystemParamsService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/SystemParamsService.java",
+      "blob": "d1520feb52f66f080462cf939823bb04126701b7",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "d776dd3d77e8dc6556500f04eb109523269de31ce39c93728ee694e31c6dd803"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/UsuarioSistemaService.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/UsuarioSistemaService.java",
+      "blob": "4f6ca21e1ae48a06c58bbb38afa3e74c931a616b",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "25b32df51d2570639ec71d322306146fc4acafd81443bc4644b25fbf1065259a"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/service/ValidacionImportacionException.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/service/ValidacionImportacionException.java",
+      "blob": "622f52ed0b6eee6ce9da402b8a7238a78aae541a",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "39419b80e43c2cde6f0ae7351993a8efff23c347619e80439cbc9375b8d8aec1"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/java/mx/edu/cetis117/asistencia/util/FirestoreUtil.java",
+      "destino": "backend/src/main/java/mx/edu/cetis117/asistencia/util/FirestoreUtil.java",
+      "blob": "fc6d7e63542bc71fa7bccb4922e3bff643294612",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "41906804889e30034c43a6352b887dea3026681a8882c1f58e9a102e292e0db3"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/main/resources/application.properties",
+      "destino": "backend/src/main/resources/application.properties",
+      "blob": "760767c3ff409eeb05b71c162422831fc950a610",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "1b56be8c89ac88d842ee3487ba0411e4f174e7093e8d9543ae38992d75889374"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/test/java/mx/edu/cetis117/asistencia/controller/ExportacionAlumnosControllerTest.java",
+      "destino": "backend/src/test/java/mx/edu/cetis117/asistencia/controller/ExportacionAlumnosControllerTest.java",
+      "blob": "96b9b16b2425d47211523bb3596be3356cf69d90",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "584d3f7800260fe48d047bdef02d4ad2405b3eecdf9b64e9ba0f9f5d8c22a9f5"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/test/java/mx/edu/cetis117/asistencia/controller/ExportacionGruposControllerTest.java",
+      "destino": "backend/src/test/java/mx/edu/cetis117/asistencia/controller/ExportacionGruposControllerTest.java",
+      "blob": "82cf673f82d887b45ea3bd009e84433ce818efba",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "b10d1cad6ce6180512b10244f9331e0911eb96aa054a166228c85f97c8f5cf05"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/test/java/mx/edu/cetis117/asistencia/service/AsistenciaHorarioTest.java",
+      "destino": "backend/src/test/java/mx/edu/cetis117/asistencia/service/AsistenciaHorarioTest.java",
+      "blob": "f9258390afcf1a042671ed7fcf55d48b5eea2c7a",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "85e82e0473a45a916c8b551844a546e0f0109fe5afdc629e20e20a70b62c3430"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/test/java/mx/edu/cetis117/asistencia/service/ConsultaCodigoTutorTest.java",
+      "destino": "backend/src/test/java/mx/edu/cetis117/asistencia/service/ConsultaCodigoTutorTest.java",
+      "blob": "ddafe1e49254b852c2d32b91d4afba3ce3221512",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "9b098917d2e536b03047147b1147d60eb821fb0551bd754a8105638d9c0f5cb5"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/test/java/mx/edu/cetis117/asistencia/service/ExportacionAlumnosServiceTest.java",
+      "destino": "backend/src/test/java/mx/edu/cetis117/asistencia/service/ExportacionAlumnosServiceTest.java",
+      "blob": "aed96ecc9f9c41ecb1c1d18219c69f1d961024ae",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "2306390553cc458f23b274675a54f06ac8ef528fffa6039ec4a2e899ae95dc37"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/test/java/mx/edu/cetis117/asistencia/service/ExportacionGruposServiceTest.java",
+      "destino": "backend/src/test/java/mx/edu/cetis117/asistencia/service/ExportacionGruposServiceTest.java",
+      "blob": "fdd15a3c9c36794a686f6bd8ca1cb91aba6e8392",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "7c0174817947729db301721cd700dbdde0ce5635c77edca678fc6bea9ab9ea90"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/test/java/mx/edu/cetis117/asistencia/service/HorarioGrupoServiceTest.java",
+      "destino": "backend/src/test/java/mx/edu/cetis117/asistencia/service/HorarioGrupoServiceTest.java",
+      "blob": "4170195a3730f9afd7d4b651d81bb366c9676e7e",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "copiado íntegro",
+      "sha256Destino": "1a4e9b617f07613f7ecbdbe66de233c2b1183e52439479760a9562bd899a38d2"
+    },
+    {
+      "componente": "backend",
+      "origen": "services/cetis117-asistencia-v3/src/test/java/mx/edu/cetis117/asistencia/service/ImportacionServiceTest.java",
+      "destino": "backend/src/test/java/mx/edu/cetis117/asistencia/service/ImportacionServiceTest.java",
+      "blob": "0e6e0e5eadba9a903998d9fd99d52164d0f01814",
+      "tratamiento": "copiar o neutralizar configuración y fixtures",
+      "resultado": "adaptado y verificado localmente",
+      "sha256Destino": "9c9087d9f98b96c56d82850bfc03137a81f28403c96968681abb9f7d3a8b8043"
+    }
+  ],
+  "exclusiones": [
+    "Todo archivo del árbol original fuera de las rutas exactas enumeradas.",
+    "Configuraciones y credenciales operativas: .env originales, .firebaserc, configuración y material de confianza de firmware, recetas deploy.txt y referencias a servicios productivos.",
+    "Datos personales o biométricos, exportaciones Firestore, libros XLSM originales, respaldos, dependencias instaladas, compilados, temporales y perfiles.",
+    "Manuales duplicados, PDF y logotipos originales; se entregan referencias editables saneadas.",
+    "Archivos ignorados fuera del árbol, historial Git y scripts puntuales de operación."
+  ],
+  "archivosNuevos": [
+    {
+      "componente": "firmware",
+      "origen": null,
+      "destino": "firmware/lectorRegistraAlumnos/config.h",
+      "resultado": "configuración neutra; red desactivada",
+      "sha256Destino": "d19cb44ee8bfbc043ad4ae796b58b2253e78c0d0af93ad5664aebd24f0a8f916"
+    },
+    {
+      "componente": "documentación",
+      "origen": null,
+      "destino": "docs/deployment/LOCAL_LEGADO.md",
+      "resultado": "referencia de empaquetado y entorno local",
+      "sha256Destino": "8d91e453a1d70f59f822adfb8855214a500ea7d495343a6b66b2291bff487f31"
+    },
+    {
+      "componente": "Excel/VBA",
+      "origen": null,
+      "destino": "tests/excel/.gitignore",
+      "resultado": "exclusión de salidas locales",
+      "sha256Destino": "e427db6ee4f02043560db4d7aa9fe3ba5418cf68a4d50cb5d55de5156164e9df"
+    }
+  ]
+}

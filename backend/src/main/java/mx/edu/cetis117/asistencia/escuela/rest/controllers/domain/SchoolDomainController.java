@@ -1,0 +1,242 @@
+package mx.edu.cetis117.asistencia.escuela.rest.controllers.domain;
+
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.cloud.Timestamp;
+import mx.edu.cetis117.asistencia.escuela.SchoolAccess;
+import mx.edu.cetis117.asistencia.escuela.SchoolContext;
+import mx.edu.cetis117.asistencia.escuela.SchoolPermission;
+import mx.edu.cetis117.asistencia.escuela.dominio.SchoolDomainService;
+import mx.edu.cetis117.asistencia.escuela.dominio.SchoolDomainService.Ambito;
+import mx.edu.cetis117.asistencia.escuela.dominio.SchoolDomainService.Autorizacion;
+import mx.edu.cetis117.asistencia.escuela.dominio.SchoolDomainService.Direccion;
+import mx.edu.cetis117.asistencia.escuela.dominio.SchoolDomainService.EventoAsistencia;
+import mx.edu.cetis117.asistencia.escuela.rest.auth.SchoolRestAuth;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import static mx.edu.cetis117.asistencia.escuela.SchoolPermission.GESTIONAR_ALUMNOS;
+import static mx.edu.cetis117.asistencia.escuela.SchoolPermission.GESTIONAR_AUTORIZACIONES;
+import static mx.edu.cetis117.asistencia.escuela.SchoolPermission.GESTIONAR_GRUPOS;
+import static mx.edu.cetis117.asistencia.escuela.SchoolPermission.GESTIONAR_HORARIOS;
+import static mx.edu.cetis117.asistencia.escuela.SchoolPermission.GESTIONAR_SUSPENSIONES;
+import static mx.edu.cetis117.asistencia.escuela.SchoolPermission.LEER;
+import static mx.edu.cetis117.asistencia.escuela.SchoolPermission.REGISTRAR_ASISTENCIA;
+
+@RestController
+@RequestMapping(path = "/api/v2/escuelas/{escuelaId}", produces = MediaType.APPLICATION_JSON_VALUE)
+public final class SchoolDomainController {
+
+    private final SchoolRestAuth authentication;
+    private final SchoolAccess access;
+    private final SchoolDomainService domain;
+    private final ObjectMapper json;
+
+    public SchoolDomainController(SchoolRestAuth authentication, SchoolAccess access,
+                                  SchoolDomainService domain, ObjectMapper json) {
+        this.authentication = authentication;
+        this.access = access;
+        this.domain = domain;
+        this.json = json;
+    }
+
+    @GetMapping("/grupos")
+    public Map<String, Map<String, Object>> grupos(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId) {
+        return domain.listarGrupos(humanContext(authorization, escuelaId, LEER));
+    }
+
+    @PutMapping(value = "/grupos/{grupoId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void guardarGrupo(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String grupoId, @RequestBody JsonNode request) {
+        SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_GRUPOS);
+        GrupoBody body = body(request, GrupoBody.class, "nombre");
+        domain.guardarGrupo(context, grupoId, body.nombre());
+    }
+
+    @GetMapping("/grupos/{grupoId}/horarios")
+    public Map<String, Map<String, Object>> horarios(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String grupoId) {
+        return domain.listarHorarios(humanContext(authorization, escuelaId, LEER), grupoId);
+    }
+
+    @PutMapping(value = "/grupos/{grupoId}/horarios/{horarioId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void guardarHorario(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String grupoId, @PathVariable String horarioId,
+            @RequestBody JsonNode request) {
+        SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_HORARIOS);
+        HorarioBody body = body(request, HorarioBody.class, "entrada", "salida");
+        domain.guardarHorario(context, grupoId, horarioId, body.entrada(), body.salida());
+    }
+
+    @GetMapping("/alumnos")
+    public Map<String, Map<String, Object>> alumnos(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String grupoId,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String q) {
+        var context = humanContext(authorization, escuelaId, LEER);
+        if ((q != null && q.length() > 100) || (grupoId != null && !grupoId.matches("[A-Za-z0-9_-]{1,128}"))) {
+            throw malformed();
+        }
+        var alumnos = domain.listarAlumnos(context);
+        if (grupoId == null && (q == null || q.isBlank())) {
+            return alumnos;
+        }
+        String texto = q == null ? "" : q.strip().toLowerCase(java.util.Locale.ROOT);
+        Map<String, Map<String, Object>> resultado = new LinkedHashMap<>();
+        alumnos.forEach((id, row) -> {
+            String nombre = String.valueOf(row.getOrDefault("nombre", "")).toLowerCase(java.util.Locale.ROOT);
+            if ((grupoId == null || grupoId.equals(row.get("idGrupo")))
+                    && (id.toLowerCase(java.util.Locale.ROOT).contains(texto) || nombre.contains(texto))) {
+                resultado.put(id, row);
+            }
+        });
+        return resultado;
+    }
+
+    @PutMapping(value = "/alumnos/{alumnoId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void guardarAlumno(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String alumnoId, @RequestBody JsonNode request) {
+        SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_ALUMNOS);
+        AlumnoBody body = body(request, AlumnoBody.class, "nombre", "grupoId");
+        domain.guardarAlumno(context, alumnoId, body.nombre(), body.grupoId());
+    }
+
+    @GetMapping("/alumnos/{alumnoId}/registros")
+    public Map<String, Map<String, Object>> registros(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String alumnoId) {
+        SchoolContext context = humanContext(authorization, escuelaId, LEER);
+        return withIsoDates(domain.listarRegistrosAlumno(context, alumnoId));
+    }
+
+    @GetMapping("/alumnos/{alumnoId}/suspensiones")
+    public Map<String, Map<String, Object>> suspensiones(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String alumnoId) {
+        SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_SUSPENSIONES);
+        return withIsoDates(domain.listarSuspensionesAlumno(context, alumnoId));
+    }
+
+    @PostMapping(value = "/suspensiones", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public void crearSuspension(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @RequestBody JsonNode request) {
+        SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_SUSPENSIONES);
+        SuspensionBody body = body(request, SuspensionBody.class, "id", "alumnoId", "inicio", "motivo");
+        domain.guardarSuspension(context, body.id(), body.alumnoId(), body.inicio(), body.fin(), body.motivo());
+    }
+
+    @DeleteMapping("/suspensiones/{suspensionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelarSuspension(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String suspensionId) {
+        SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_SUSPENSIONES);
+        domain.cancelarSuspension(context, suspensionId);
+    }
+
+    @PostMapping(value = "/autorizaciones", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public void crearAutorizacion(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @RequestBody JsonNode request) {
+        SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_AUTORIZACIONES);
+        domain.guardarAutorizacion(context, body(request, Autorizacion.class, "id", "tipo", "inicio", "fin", "motivo"));
+    }
+
+    @PostMapping(value = "/asistencia/eventos", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Map<String, String> registrarEvento(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @RequestBody JsonNode request) {
+        SchoolContext context = access.authorize(authentication.authenticate(authorization), escuelaId, REGISTRAR_ASISTENCIA);
+        EventoAsistencia event = body(request, EventoAsistencia.class, "eventoId", "referenciaLector", "instante", "direccion");
+        return Map.of("registroId", domain.registrarAsistencia(context, event));
+    }
+
+    private SchoolContext humanContext(String authorization, String escuelaId, SchoolPermission permission) {
+        return access.authorize(authentication.authenticateHuman(authorization), escuelaId, permission);
+    }
+
+    private <T> T body(JsonNode request, Class<T> type, String... required) {
+        if (request == null || !request.isObject()) {
+            throw malformed();
+        }
+        for (JsonNode value : request) {
+            if (!value.isTextual() && !value.isNull()) {
+                throw malformed();
+            }
+        }
+        for (String field : required) {
+            JsonNode value = request.path(field);
+            if (!value.isTextual() || value.asText().isBlank()) {
+                throw malformed();
+            }
+        }
+        try {
+            return json.readerFor(type).with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(request);
+        } catch (IOException e) {
+            throw malformed();
+        }
+    }
+
+    private static ResponseStatusException malformed() {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solicitud inválida.");
+    }
+
+    private static Map<String, Map<String, Object>> withIsoDates(Map<String, Map<String, Object>> documents) {
+        Map<String, Map<String, Object>> result = new LinkedHashMap<>();
+        documents.forEach((id, document) -> {
+            Map<String, Object> fields = new LinkedHashMap<>();
+            document.forEach((key, value) -> fields.put(key, isoDate(value)));
+            result.put(id, fields);
+        });
+        return result;
+    }
+
+    private static Object isoDate(Object value) {
+        if (value instanceof Timestamp time) {
+            return Instant.ofEpochSecond(time.getSeconds(), time.getNanos()).toString();
+        }
+        if (value instanceof Date time) {
+            return time.toInstant().toString();
+        }
+        return value;
+    }
+
+    private record GrupoBody(String nombre) {}
+    private record AlumnoBody(String nombre, String grupoId) {}
+    private record HorarioBody(LocalTime entrada, LocalTime salida) {}
+    private record SuspensionBody(String id, String alumnoId, Instant inicio, Instant fin, String motivo) {}
+}
+

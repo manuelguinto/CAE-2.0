@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guía del portal CAE 2.0</title>
+  <style>
+    :root { color-scheme: light; font: 100%/1.55 system-ui, sans-serif; color: #25212a; background: #f8f6f7; }
+    body { margin: 0; }
+    header { background: #571a34; color: white; }
+    header div, main { max-width: 53rem; margin: auto; padding: 1.25rem; }
+    h1, h2 { line-height: 1.2; }
+    header a { color: white; }
+    a { color: #741940; text-underline-offset: .16em; }
+    a:focus-visible { outline: .2rem solid #a66e00; outline-offset: .2rem; }
+    nav ul { padding-left: 1.3rem; }
+    section { border-top: 1px solid #dbccd2; margin-top: 1.6rem; padding-top: .5rem; }
+    li + li { margin-top: .45rem; }
+    pre { background: #efe7eb; padding: .8rem; overflow: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <a href="/">Volver al portal</a>
+      <h1>Guía del portal CAE 2.0</h1>
+      <p>Consulta alumnos y asistencia, registra grupos y alumnos e importa catálogos en el ambiente local.</p>
+    </div>
+  </header>
+  <main>
+    <nav aria-label="Secciones de la guía">
+      <ul>
+        <li><a href="#demo">Acceso y consulta demo</a></li>
+        <li><a href="#catalogos">Alumnos, grupos y horarios</a></li>
+        <li><a href="#excel">Plantilla Excel y alta masiva</a></li>
+        <li><a href="#seguimiento">Autorizaciones, suspensiones y monitoreo</a></li>
+      </ul>
+    </nav>
+    <section id="demo">
+      <h2>Acceso y consulta demo</h2>
+      <p>Para repetir la carga ficticia, abre PowerShell en la raíz de CAE 2.0 con el emulador local encendido y ejecuta:</p>
+      <pre><code>Set-Location 'C:\ZONAD\CAE-2.0'
+&amp; .\scripts\seed-local-firestore.ps1</code></pre>
+      <ol>
+        <li>Lee el valor de <code>codigoHash</code> del usuario ficticio en <code>scripts/seed-local-firestore.ps1</code> desde tu equipo. Introdúcelo en el acceso del <a href="/">portal local</a>.</li>
+        <li>Abre <strong>Consulta de alumnos</strong>, selecciona <strong>Grupo ficticio CAE-010</strong> (910) y busca al alumno ficticio <strong>910001</strong>.</li>
+        <li>En el alumno <strong>910001</strong>, pulsa <strong>Consultar registro</strong>. En <strong>Información del tutor</strong> debe aparecer <strong>Tutor Ficticio CAE-012</strong>, con su parentesco y contacto ficticios. Para revisar asistencia demo, selecciona la fecha de la primera carga del registro en ese emulador.</li>
+      </ol>
+      <p>Padres y tutores pueden acceder con el código que les proporciona la escuela y consultar los registros de su alumno. En ambiente local, usa únicamente códigos y datos ficticios.</p>
+    </section>
+    <section id="catalogos">
+      <h2>Alumnos, grupos y horarios</h2>
+      <ol>
+        <li>En <strong>Registro Alumnos/Grupos</strong>, selecciona <strong>Alta de grupo</strong> y guarda primero el grupo.</li>
+        <li>En <strong>Alta de alumno</strong>, selecciona ese grupo y completa los datos del alumno y de su tutor. En el emulador usa datos ficticios.</li>
+        <li>En <strong>Horarios de grupo</strong>, selecciona el grupo, captura las horas de entrada o salida por día y elige <strong>Guardar horarios</strong>.</li>
+      </ol>
+    </section>
+    <section id="excel">
+      <h2>Plantilla Excel y alta masiva</h2>
+      <ol>
+        <li>En <strong>Registro Alumnos/Grupos</strong>, pulsa <strong>Descargar plantilla Excel (.xlsm)</strong>. Guarda una copia del archivo y ábrela en Excel de escritorio.</li>
+        <li>Usa las hojas e indicaciones del libro para capturar grupos, alumnos y horarios con datos ficticios. Conserva el formato <code>.xlsm</code> para guardar las macros. Genera los CSV de grupos y alumnos mediante las opciones del libro.</li>
+        <li>Regresa al portal, elige <strong>Alta masiva</strong> y carga primero el CSV de grupos con <strong>Registrar grupos</strong>. Después carga el CSV de alumnos con <strong>Registrar alumnos</strong>. En cada caso selecciona <strong>Validar e importar CSV</strong>.</li>
+      </ol>
+      <p>Usa CSV en UTF-8, separado por comas y de hasta 10 MB. El importador admite IDs de alumno y grupo entre 1 y 1000 y actualiza los IDs existentes. Para practicar, elige IDs ficticios libres. El CSV de grupos admite horarios opcionales. Si hay errores, revisa la fila, campo y mensaje antes de cargar de nuevo.</p>
+    </section>
+    <section id="seguimiento">
+      <h2>Autorizaciones, suspensiones y monitoreo</h2>
+      <ul>
+        <li>En <strong>Autorizaciones</strong>, revisa el alumno o grupo y el movimiento antes de confirmar. La salida general afecta a toda la instalación local.</li>
+        <li>En <strong>Suspensiones</strong>, comprueba el alumno, el grupo, el periodo y el estado. El listado también muestra el tutor si hay datos disponibles.</li>
+        <li>En <strong>Monitoreo</strong>, consulta retardos, faltas por grupo y suspensiones activas.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

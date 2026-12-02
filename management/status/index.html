@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de misiones · CAE 2.0</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #112848;
+      --ink: #172d48;
+      --muted: #4e6079;
+      --line: #dbe5ef;
+      --wash: #f5f8fc;
+      --sky: #53b5ed;
+      font: 100%/1.55 system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: white; }
+    .shell { width: min(76rem, calc(100% - 2rem)); margin-inline: auto; }
+    header { color: white; background: var(--navy); }
+    header .shell { padding-block: 1.15rem; }
+    .brand { margin: 0; font-size: 1.1rem; font-weight: 700; }
+    main { padding-block: 2rem 3rem; }
+    h1, h2, h3, p, ul, ol, dl { margin-top: 0; }
+    h1 { margin-bottom: .7rem; font-size: clamp(1.65rem, 4vw, 2.65rem); line-height: 1.13; }
+    h2 { font-size: 1.25rem; line-height: 1.23; }
+    h3 { font-size: 1rem; line-height: 1.3; }
+    a { color: #10558b; text-underline-offset: .17em; }
+    button {
+      padding: .4rem .8rem;
+      border: 1px solid #9fbbd2;
+      border-radius: .4rem;
+      background: white;
+      color: var(--navy);
+      font: inherit;
+      cursor: pointer;
+    }
+    :focus-visible { outline: 3px solid #246fba; outline-offset: 3px; }
+    main a:hover { text-decoration-thickness: .16em; }
+    .muted, dt { color: var(--muted); }
+    .panel, .card {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      border: 1px solid var(--line);
+      border-radius: .85rem;
+      padding: 1rem;
+    }
+    .panel { margin-block: 1rem; }
+    .hero { background: var(--wash); padding: clamp(1rem, 3vw, 1.8rem); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+      gap: .8rem;
+    }
+    .card { background: white; }
+    .card > :last-child, .panel > :last-child, dd:last-child { margin-bottom: 0; }
+    .row { display: flex; gap: .5rem 1rem; flex-wrap: wrap; align-items: center; }
+    dl { margin-bottom: 0; }
+    dt { font-size: .875rem; font-weight: 650; }
+    dd { margin: 0 0 .65rem; }
+    .pill {
+      display: inline-block;
+      width: fit-content;
+      padding: .18rem .62rem;
+      border-radius: 1rem;
+      background: #eef0f4;
+      color: #36445b;
+      font-size: .875rem;
+      font-weight: 700;
+    }
+    .working { background: #dfedff; color: #124778; }
+    .done { background: #dcefe5; color: #145c3d; }
+    .warning { background: #fff0ce; color: #6f420c; }
+    .error { background: #fbe3e6; color: #872438; }
+    progress {
+      display: block;
+      width: 100%;
+      height: .8rem;
+      margin-block: .65rem .8rem;
+      overflow: hidden;
+      border: 0;
+      border-radius: 1rem;
+      appearance: none;
+      background: #dce8f4;
+      accent-color: var(--sky);
+    }
+    progress::-webkit-progress-bar { background: #dce8f4; }
+    progress::-webkit-progress-value { background: var(--sky); }
+    progress::-moz-progress-bar { background: var(--sky); }
+    .progress-label { font-size: 1.15rem; font-weight: 700; }
+    .refresh { color: var(--muted); font-size: .9rem; margin: 0; }
+    .list { margin: 0; padding-left: 1.25rem; }
+    .list li + li { margin-top: .25rem; }
+
+    .stat { margin-bottom: 0; font-size: 1.65rem; font-weight: 760; color: var(--navy); }
+    .history { display: grid; gap: .8rem; }
+    .history h3 { margin-bottom: .4rem; }
+    .history .row { margin-top: .45rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <p class="brand">CAE 2.0 · Control de Asistencia Escolar</p>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="panel hero" aria-labelledby="title">
+      <h1 id="title">Panel de misiones</h1>
+      <p class="muted" id="updated"></p>
+      <div class="row">
+        <p id="refresh-message" class="refresh" role="status"></p>
+        <button id="refresh-toggle" type="button" hidden></button>
+      </div>
+    </section>
+    <noscript><p>Activa JavaScript en el navegador para consultar el panel local.</p></noscript>
+    <p id="preview" hidden>Completa los datos de la plantilla para consultar el panel de misiones.</p>
+    <div id="dashboard-details" hidden>
+      <section class="panel" aria-labelledby="counts-title">
+        <h2 id="counts-title">Resumen de misiones</h2>
+        <div class="grid" id="counts"></div>
+      </section>
+      <section class="panel" aria-labelledby="current-title">
+        <h2 id="current-title">Misión actual</h2>
+        <div id="current"></div>
+        <h3>Agentes activos</h3>
+        <p id="active-agents"></p>
+      </section>
+      <section class="panel" aria-labelledby="history-title">
+        <h2 id="history-title">Historial de misiones</h2>
+        <div class="history" id="history"></div>
+      </section>
+    </div>
+    <section class="panel" aria-label="Consumo por motor"><h2>Consumo por motor</h2><div class="grid" id="engine-metrics"></div></section>
+  </main>
+  <!-- Sustituir el marcador entre comillas por JSON válido. Codificar cada < como \u003C antes de insertar.
+       Publicar únicamente los datos autorizados. Mantener los valores como texto y los enlaces por ID. -->
+  <script type="application/json" id="mission-data">{"updatedAt":"2026-12-02T05:58:52.729Z","currentId":"CAE-016","activeAgents":[],"missions":[{"id":"CAE-001","name":"Configuración, perfiles y estructura","state":"Completado","progress":100,"terminal":true,"hasStatus":false,"hasTask":false,"hasReport":false},{"id":"CAE-002","name":"Primera prueba de delegación por perfil","state":"Completado","progress":100,"terminal":true,"hasStatus":false,"hasTask":false,"hasReport":false},{"id":"CAE-003","name":"Validación del resto del equipo especializado","state":"Completado","progress":100,"terminal":true,"hasStatus":false,"hasTask":false,"hasReport":false},{"id":"CAE-004","name":"Identificar versión e inventariar fuentes autorizadas","state":"Completado con observaciones","progress":100,"terminal":true,"hasStatus":true,"hasTask":true,"hasReport":true},{"id":"CAE-005","name":"Elaborar el plan detallado de migración","state":"Completado","progress":100,"terminal":true,"hasStatus":true,"hasTask":true,"hasReport":true},{"id":"CAE-006","name":"Operación autónoma y seguimiento visual","state":"Completado","progress":100,"terminal":true,"hasStatus":true,"hasTask":true,"hasReport":true},{"id":"CAE-007","state":"Completado","hasTask":true,"name":"Arquitectura multiinstitución","hasStatus":true,"hasReport":true,"progress":100,"terminal":true},{"id":"CAE-008","state":"Completado con observaciones","hasTask":true,"name":"Copia segura de fuentes editables de CAE 1.0","hasStatus":true,"hasReport":true,"progress":100,"terminal":true},{"id":"CAE-009","state":"Completado","hasTask":true,"name":"Arranque local de Spring Boot y React","hasStatus":true,"hasReport":true,"progress":100,"terminal":true},{"id":"CAE-010","state":"Completado con observaciones","hasTask":true,"name":"Convención de colecciones y datos ficticios locales","hasStatus":true,"hasReport":true,"progress":100,"terminal":true},{"id":"CAE-011","state":"Completado","hasTask":true,"name":"Fichas de misión con entregables y pruebas","hasStatus":true,"hasReport":true,"progress":100,"terminal":true},{"id":"CAE-012","state":"En pruebas","hasTask":true,"name":"Plantilla XLSM, guía web y tutor demo","hasStatus":true,"hasReport":false,"progress":60,"terminal":false},{"id":"CAE-013","state":"Completado","hasTask":true,"name":"Orquestación multimotor","hasStatus":true,"hasReport":true,"progress":100,"terminal":true},{"id":"CAE-014","name":"Identidad visual y accesos demo","state":"Completado","progress":100,"terminal":true,"hasStatus":true,"hasTask":true,"hasReport":true},{"id":"CAE-015","name":"Arquitectura multiinstitución · etapa 1","state":"Bloqueado","progress":83,"terminal":true,"hasStatus":true,"hasTask":true,"hasReport":true},{"id":"CAE-016","name":"Configuración de servicios","state":"En ejecución","progress":60,"terminal":false,"hasTask":true,"hasStatus":true,"hasReport":false}],"engines":[{"engine":"codex","availability":"sin medición del adaptador","attempts":0,"errors":0,"retries":0,"direct":2,"inputTokens":null,"outputTokens":null,"reasoningTokens":null,"providerRequestsReported":null},{"engine":"gemini","availability":"local_budget_available","attempts":8,"errors":5,"retries":0,"direct":0,"inputTokens":17273,"outputTokens":139,"reasoningTokens":1446,"providerRequestsReported":3}]}</script>
+  <script>
+    'use strict';
+
+    const data = JSON.parse(document.getElementById('mission-data').textContent);
+    const find = (id) => document.getElementById(id);
+    const text = (value, empty = 'Sin registro') => {
+      if (Array.isArray(value)) return value.length ? value.join(', ') : empty;
+      return value === null || value === undefined || value === '' ? empty : String(value);
+    };
+
+    function make(tag, value, className) {
+      const node = document.createElement(tag);
+      if (value !== undefined) node.textContent = value;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function fields(values) {
+      const list = make('dl');
+      for (const [label, value] of values) list.append(make('dt', label), make('dd', text(value)));
+      return list;
+    }
+
+    const statusColors = {
+      'Analizando': 'working',
+      'Planificando': 'working',
+      'En ejecución': 'working',
+      'En revisión': 'warning',
+      'En pruebas': 'working',
+      'En documentación': 'working',
+      'Esperando autorización': 'warning',
+      'Bloqueado': 'error',
+      'Completado': 'done',
+      'Completado con observaciones': 'warning',
+      'Fallido': 'error'
+    };
+    const terminalStates = new Set(['Completado', 'Completado con observaciones', 'Fallido', 'Cancelado']);
+    const isTerminal = (mission) => mission.terminal === true || terminalStates.has(mission.state);
+
+    function badge(state) {
+      const color = Object.hasOwn(statusColors, state) ? statusColors[state] : '';
+      return make('span', text(state), 'pill ' + color);
+    }
+
+    function showProgress(container, value) {
+      if (!Number.isFinite(value) || value < 0 || value > 100) {
+        container.append(make('span', 'Avance sin registro', 'muted'));
+        return;
+      }
+      const progress = make('progress');
+      progress.max = 100;
+      progress.value = value;
+      progress.setAttribute('aria-label', 'Avance de la misión');
+      container.append(make('span', value + ' %', 'progress-label'), progress);
+    }
+
+    function documentLinks(mission) {
+      const links = make('div', undefined, 'row');
+      const id = mission.id;
+      if (typeof id !== 'string' || !/^CAE-[0-9]{3}$/.test(id)) return links;
+      for (const [available, label, path] of [
+        [mission.hasStatus, 'Abrir ficha', id + '-STATUS.html'],
+        [mission.hasTask, 'Requerimiento', '../tasks/' + id + '-TASK.md'],
+        [mission.hasReport, 'Abrir reporte', '../reports/' + id + '-REPORT.md']
+      ]) {
+        if (available !== true) continue;
+        const link = make('a', label);
+        link.href = path;
+        links.append(link);
+      }
+      if (!links.childElementCount) links.append(make('span', 'Documentos sin registro', 'muted'));
+      return links;
+    }
+
+    function setupRefresh(active) {
+      const indicator = find('refresh-message');
+      const button = find('refresh-toggle');
+      if (!active) {
+        indicator.textContent = 'Recarga automática desactivada';
+        return;
+      }
+      // Use the address fragment so a local file does not depend on browser storage.
+      const pauseHash = '#recarga-pausada';
+      const isPaused = () => location.hash === pauseHash;
+      let timer;
+      const update = () => {
+        clearTimeout(timer);
+        const paused = isPaused();
+        indicator.textContent = paused ? 'Recarga automática pausada' : 'Recarga automática cada 10 segundos';
+        button.textContent = paused ? 'Reanudar recarga' : 'Pausar recarga';
+        if (!paused) timer = setTimeout(() => location.reload(), 10000);
+      };
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        location.hash = isPaused() ? '' : pauseHash;
+        update();
+      });
+      window.addEventListener('hashchange', update);
+      update();
+    }
+
+    const running = new Set(['Analizando', 'Planificando', 'En ejecución', 'En revisión', 'En pruebas', 'En documentación']);
+    const done = new Set(['Completado', 'Completado con observaciones']);
+
+    function missionCard(mission) {
+      const card = make('article', undefined, 'card');
+      card.append(make('h3', text(mission.id) + ' · ' + text(mission.name)), badge(mission.state));
+      const progress = make('div');
+      showProgress(progress, mission.progress);
+      card.append(progress, documentLinks(mission));
+      return card;
+    }
+
+    function renderDashboard(panel) {
+      for (const summary of (panel.engines || [])) {
+        const metric = value => value ?? 'Sin medición';
+        const card = make('div');
+        card.append(make('h3', summary.engine), fields([
+          ['Disponibilidad', summary.availability], ['Invocaciones locales', summary.attempts],
+          ['Solicitudes informadas', metric(summary.providerRequestsReported)], ['Errores', summary.errors],
+          ['Reintentos', summary.retries ?? 0], ['Actividades directas resueltas', summary.direct],
+          ['Tokens de entrada', metric(summary.inputTokens)], ['Tokens de salida', metric(summary.outputTokens)],
+          ['Tokens de razonamiento', metric(summary.reasoningTokens)]
+        ]));
+        document.getElementById('engine-metrics').append(card);
+      }
+
+      const missions = panel.missions || [];
+      find('dashboard-details').hidden = false;
+      find('updated').textContent = 'Última actualización: ' + text(panel.updatedAt);
+      const counters = [
+        ['Total registradas', missions.length],
+        ['Completadas', missions.filter((mission) => done.has(mission.state)).length],
+        ['En ejecución', missions.filter((mission) => running.has(mission.state)).length],
+        ['Pendientes', missions.filter((mission) => mission.state === 'Pendiente').length],
+        ['Bloqueadas', missions.filter((mission) => mission.state === 'Bloqueado').length],
+        ['Fallidas', missions.filter((mission) => mission.state === 'Fallido').length],
+        ['Esperando autorización', missions.filter((mission) => mission.state === 'Esperando autorización').length],
+        ['Canceladas', missions.filter((mission) => mission.state === 'Cancelado').length]
+      ];
+      for (const [label, total] of counters) {
+        const card = make('div', undefined, 'card');
+        card.append(make('h3', label), make('p', String(total), 'stat'));
+        find('counts').append(card);
+      }
+      const mission = missions.find((entry) => entry.id === panel.currentId);
+      find('current').append(mission ? missionCard(mission) : make('p', 'Sin misión actual', 'muted'));
+      find('active-agents').textContent = text(panel.activeAgents, 'Sin agentes activos');
+      if (!missions.length) find('history').append(make('p', 'Sin misiones registradas', 'muted'));
+      for (const entry of missions) find('history').append(missionCard(entry));
+      setupRefresh(missions.some((entry) => entry.state !== 'Pendiente' && !isTerminal(entry)));
+    }
+
+    if (typeof data === 'object' && data !== null) renderDashboard(data);
+    else find('preview').hidden = false;
+  </script>
+</body>
+</html>
