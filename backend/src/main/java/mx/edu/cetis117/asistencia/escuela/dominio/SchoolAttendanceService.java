@@ -1,6 +1,7 @@
 package mx.edu.cetis117.asistencia.escuela.dominio;
 
 import com.google.cloud.Timestamp;
+import mx.edu.cetis117.asistencia.escuela.FingerprintId;
 import mx.edu.cetis117.asistencia.escuela.SchoolAccessDeniedException;
 import mx.edu.cetis117.asistencia.escuela.SchoolContext;
 import mx.edu.cetis117.asistencia.escuela.SchoolPrincipal;
@@ -34,7 +35,11 @@ final class SchoolAttendanceService {
         require(context, REGISTRAR_ASISTENCIA);
         Objects.requireNonNull(event);
         String eventId = segment(event.eventoId());
-        String reader = segment(event.referenciaLector());
+        Long fingerprint = event.fingerprintId();
+        if (fingerprint != null && FingerprintId.parse(fingerprint) == null) {
+            throw new IllegalArgumentException("Identificador de huella fuera de rango.");
+        }
+        String reader = segment(Objects.toString(event.referenciaLector(), Objects.toString(fingerprint, null)));
         Instant at = Instant.ofEpochMilli(Objects.requireNonNull(event.instante()).toEpochMilli());
         boolean entry = Objects.requireNonNull(event.direccion()) == ENTRADA;
 
@@ -44,7 +49,7 @@ final class SchoolAttendanceService {
             }
             String device = context.actorId();
             String dedupId = device + ":" + eventId;
-            Map<String, Object> received = eventFields(event, at);
+            Map<String, Object> received = eventFields(event, at, reader);
             var duplicate = school.get(DEDUPLICACION, dedupId);
             if (duplicate.isPresent()) {
                 Map<String, Object> previous = duplicate.get();
@@ -62,6 +67,8 @@ final class SchoolAttendanceService {
             }
             String alumnoId = (String) assignment.get("idAlumno");
             Map<String, Object> student = active(school, ALUMNOS, alumnoId);
+            Long configuredFingerprint = FingerprintId.parse(student.get("fingerprintId"));
+            if (fingerprint != null && !fingerprint.equals(configuredFingerprint)) throw unavailable();
             String grupoId = (String) student.get("idGrupo");
             active(school, GRUPOS, grupoId);
             if (isSuspended(school, alumnoId, at)) {
@@ -121,6 +128,7 @@ final class SchoolAttendanceService {
                 record.put("estado", "SALIDA_REGISTRADA");
             }
 
+            if (configuredFingerprint != null) record.put("fingerprintId", configuredFingerprint);
             // Las lecturas de autorización y referencias terminan antes de encolar escrituras.
             if (entry) {
                 school.create(REGISTROS, registroId, record);
@@ -187,14 +195,16 @@ final class SchoolAttendanceService {
         return value instanceof String text && !text.isBlank() ? LocalTime.parse(text) : null;
     }
 
-    private static Map<String, Object> eventFields(EventoAsistencia event, Instant at) {
-        return new LinkedHashMap<>(Map.of(
-                "claveLector", event.referenciaLector(),
+    private static Map<String, Object> eventFields(EventoAsistencia event, Instant at, String reader) {
+        var fields = new LinkedHashMap<String, Object>(Map.of(
+                "claveLector", reader,
                 "direccion", event.direccion().name(),
                 "instanteMs", at.toEpochMilli(),
                 "registroSolicitado", Objects.requireNonNullElse(event.registroId(), ""),
                 "autorizacionSolicitada", Objects.requireNonNullElse(event.autorizacionId(), "")
         ));
+        if (event.fingerprintId() != null) fields.put("fingerprintId", event.fingerprintId());
+        return fields;
     }
 
     static Instant instant(Object value) {

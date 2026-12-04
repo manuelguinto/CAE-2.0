@@ -25,6 +25,10 @@ final class SchoolCsv {
     private SchoolCsv() {}
 
     static List<Map<String, String>> read(HttpServletRequest request, Set<String> required) throws IOException {
+        return read(request, required, Set.of());
+    }
+
+    static List<Map<String, String>> read(HttpServletRequest request, Set<String> required, Set<String> optional) throws IOException {
         byte[] bytes = request.getInputStream().readNBytes(MAX_BYTES + 1);
         if (bytes.length > MAX_BYTES) {
             throw new InvalidSchoolCsvException();
@@ -36,6 +40,7 @@ final class SchoolCsv {
         try (CSVParser csv = CSVParser.parse(text, INPUT)) {
             var headers = new HashSet<>(csv.getHeaderNames());
             headers.remove("escuelaId");
+            headers.removeAll(optional);
             if (!headers.equals(required)) {
                 throw new InvalidSchoolCsvException();
             }

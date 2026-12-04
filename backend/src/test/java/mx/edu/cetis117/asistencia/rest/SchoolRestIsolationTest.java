@@ -817,6 +817,58 @@ class SchoolRestIsolationTest {
     }
 
     @Test
+    void fingerprintIdsCanRepeatAcrossSchoolsWithoutCrossingAttendanceOrExit() throws Exception {
+        String student = "alumno-huella-demo";
+        String credentialA = bearer(signed(DEVICE, "DISPOSITIVO", escuelaA, AUDIENCE));
+        String credentialB = bearer(signed(DEVICE, "DISPOSITIVO", escuelaB, AUDIENCE));
+        for (String school : List.of(escuelaA, escuelaB)) {
+            String admin = person(school.equals(escuelaA) ? uidA : uidB);
+            mvc.perform(put(route(school, "/alumnos/" + student)).param("confirmacion", "true")
+                            .header(HttpHeaders.AUTHORIZATION, admin).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of("nombre", "Alumno ficticio", "grupoId", GROUP))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.fingerprintId").value(1));
+            mvc.perform(put(route(school, "/dispositivos/" + DEVICE + "/huellas/1"))
+                            .header(HttpHeaders.AUTHORIZATION, admin).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of("alumnoId", student))))
+                    .andExpect(status().isNoContent());
+        }
+        mvc.perform(put(route(escuelaA, "/alumnos/otro-alumno")).param("confirmacion", "true")
+                        .header(HttpHeaders.AUTHORIZATION, person(uidA)).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("nombre", "Otro alumno ficticio", "grupoId", GROUP))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fingerprintId").value(2));
+
+        var entry = new LinkedHashMap<String, Object>(Map.of("eventoId", "entrada-huella", "fingerprintId", 1,
+                "instante", Instant.now().toString(), "direccion", "ENTRADA"));
+        mvc.perform(post(route(escuelaB, "/asistencia/eventos")).header(HttpHeaders.AUTHORIZATION, credentialA)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(entry)))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(route(escuelaB, "/asistencia/eventos")).header(HttpHeaders.AUTHORIZATION, credentialB)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(entry)))
+                .andExpect(status().isOk());
+        entry.put("escuelaId", escuelaA);
+        mvc.perform(post("/api/asistencia/registrar").contentType(MediaType.APPLICATION_JSON).content(body(entry)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/asistencia/registrar").header(HttpHeaders.AUTHORIZATION, credentialA)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(entry)))
+                .andExpect(status().isOk());
+
+        mvc.perform(post(route(escuelaA, "/autorizaciones")).header(HttpHeaders.AUTHORIZATION, person(uidA))
+                        .contentType(MediaType.APPLICATION_JSON).content(body(Map.of(
+                                "id", "salida-a", "tipo", "ALUMNO", "alumnoId", student, "motivo", "Salida ficticia"))))
+                .andExpect(status().isCreated());
+        String exit = body(Map.of("eventoId", "salida-huella", "fingerprintId", 1,
+                "instante", Instant.now().plusSeconds(1).toString(), "direccion", "SALIDA", "autorizacionId", "salida-a"));
+        mvc.perform(post(route(escuelaB, "/asistencia/eventos")).header(HttpHeaders.AUTHORIZATION, credentialB)
+                        .contentType(MediaType.APPLICATION_JSON).content(exit))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(route(escuelaA, "/asistencia/eventos")).header(HttpHeaders.AUTHORIZATION, credentialA)
+                        .contentType(MediaType.APPLICATION_JSON).content(exit))
+                .andExpect(status().isOk());
+        assertEquals("SALIDA_REGISTRADA", col(escuelaA, "registros").get().get().getDocuments().getFirst().getString("estado"));
+        assertEquals("ENTRADA_REGISTRADA", col(escuelaB, "registros").get().get().getDocuments().getFirst().getString("estado"));
+    }
+
+    @Test
     void signedDeviceIsBoundToItsSchool() throws Exception {
         String event = body(Map.of("eventoId", "evento-sintetico", "referenciaLector", "3",
                 "instante", "2026-01-12T14:00:00Z", "direccion", "ENTRADA"));

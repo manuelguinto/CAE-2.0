@@ -7,6 +7,8 @@ import com.google.cloud.Timestamp;
 import mx.edu.cetis117.asistencia.escuela.SchoolAccess;
 import mx.edu.cetis117.asistencia.escuela.SchoolContext;
 import mx.edu.cetis117.asistencia.escuela.SchoolPermission;
+import mx.edu.cetis117.asistencia.escuela.FingerprintId;
+import mx.edu.cetis117.asistencia.escuela.administracion.SchoolAdministration;
 import mx.edu.cetis117.asistencia.escuela.dominio.SchoolDomainService;
 import mx.edu.cetis117.asistencia.escuela.dominio.SchoolDomainService.Ambito;
 import mx.edu.cetis117.asistencia.escuela.dominio.SchoolDomainService.Autorizacion;
@@ -50,13 +52,15 @@ public final class SchoolDomainController {
     private final SchoolRestAuth authentication;
     private final SchoolAccess access;
     private final SchoolDomainService domain;
+    private final SchoolAdministration administration;
     private final ObjectMapper json;
 
     public SchoolDomainController(SchoolRestAuth authentication, SchoolAccess access,
-                                  SchoolDomainService domain, ObjectMapper json) {
+            SchoolDomainService domain, SchoolAdministration administration, ObjectMapper json) {
         this.authentication = authentication;
         this.access = access;
         this.domain = domain;
+        this.administration = administration;
         this.json = json;
     }
 
@@ -136,7 +140,7 @@ public final class SchoolDomainController {
     }
 
     @PutMapping(value = "/alumnos/{alumnoId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public org.springframework.http.ResponseEntity<AlumnoGuardado> guardarAlumno(
+    public org.springframework.http.ResponseEntity<SchoolDomainService.AlumnoGuardado> guardarAlumno(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable String escuelaId, @PathVariable String alumnoId, @RequestBody JsonNode request,
             @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean confirmacion) {
@@ -144,8 +148,8 @@ public final class SchoolDomainController {
         AlumnoBody input = body(request, AlumnoBody.class, java.util.Set.of("tutor"), "nombre", "grupoId");
         var tutor = input.tutor() == null || input.tutor().isNull() ? null
                 : body(input.tutor(), SchoolDomainService.TutorDatos.class, "nombre", "parentesco", "telefono");
-        String codigo = domain.guardarAlumno(context, alumnoId, input.nombre(), input.grupoId(), tutor);
-        return confirmacion ? org.springframework.http.ResponseEntity.ok(new AlumnoGuardado(alumnoId, codigo))
+        var resultado = domain.guardarAlumno(context, alumnoId, input.nombre(), input.grupoId(), tutor);
+        return confirmacion ? org.springframework.http.ResponseEntity.ok(resultado)
                 : org.springframework.http.ResponseEntity.noContent().build();
     }
 
@@ -253,8 +257,34 @@ public final class SchoolDomainController {
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable String escuelaId, @RequestBody JsonNode request) {
         SchoolContext context = access.authorize(authentication.authenticate(authorization), escuelaId, REGISTRAR_ASISTENCIA);
-        EventoAsistencia event = body(request, EventoAsistencia.class, "eventoId", "referenciaLector", "instante", "direccion");
+        if (request == null || !request.isObject()) throw malformed();
+        var fields = (com.fasterxml.jackson.databind.node.ObjectNode) request.deepCopy();
+        var fingerprintField = fields.remove("fingerprintId");
+        Long fingerprint = fingerprintField == null || fingerprintField.isNull()
+                ? null : FingerprintId.parse(fingerprintField.asText());
+        if (fingerprintField != null && !fingerprintField.isNull() && fingerprint == null) throw malformed();
+        EventoAsistencia input = body(fields, EventoAsistencia.class, "eventoId", "instante", "direccion");
+        if (fingerprint == null && (input.referenciaLector() == null || input.referenciaLector().isBlank())) throw malformed();
+        EventoAsistencia event = new EventoAsistencia(input.eventoId(), input.referenciaLector(), input.registroId(),
+                input.instante(), input.direccion(), input.autorizacionId(), fingerprint);
         return Map.of("registroId", domain.registrarAsistencia(context, event));
+    }
+
+    @PutMapping(value = "/dispositivos/{dispositivoId}/huellas/{fingerprintId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void asignarHuella(@RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String dispositivoId, @PathVariable long fingerprintId,
+            @RequestBody JsonNode request) {
+        var context = humanContext(authorization, escuelaId, SchoolPermission.GESTIONAR_DISPOSITIVOS);
+        var input = body(request, LectorBody.class, "alumnoId");
+        administration.asignarFingerprint(context, dispositivoId, fingerprintId, input.referenciaLector(), input.alumnoId(), true);
+    }
+
+    @PutMapping("/alumnos/{alumnoId}/huella/{fingerprintId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void asignarHuellaExistente(@RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String alumnoId, @PathVariable long fingerprintId) {
+        domain.asignarHuellaExistente(humanContext(authorization, escuelaId, GESTIONAR_ALUMNOS), alumnoId, fingerprintId);
     }
 
     private SchoolContext humanContext(String authorization, String escuelaId, SchoolPermission permission) {
@@ -320,6 +350,7 @@ public final class SchoolDomainController {
     private record EditarAlumnoBody(String nombre, String grupoId, String matricula, String iniciales, String estado,
                                    JsonNode tutor) {}
     private record HorarioBody(LocalTime entrada, LocalTime salida) {}
+    private record LectorBody(String alumnoId, String referenciaLector) {}
     private record SuspensionBody(String id, String alumnoId, Instant inicio, Instant fin, String motivo, String severidad) {}
 }
 

@@ -286,11 +286,12 @@ export default function CatalogRegistration({ codigo, grupos, onSaved, schoolCli
     {resultado && <div role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
       <p className="font-bold">Datos guardados correctamente</p>
       {resultado.idGrupo && <p>ID del grupo asignado: <strong>{resultado.idGrupo}</strong></p>}
-      {resultado.idAlumno && <p>ID del alumno y de su huella: <strong>{resultado.idAlumno}</strong></p>}
+      {resultado.idAlumno && <p>{schoolClient ? 'ID del alumno' : 'ID del alumno y de su huella'}: <strong>{resultado.idAlumno}</strong></p>}
       {resultado.filasProcesadas != null
         ? <p>Filas procesadas: {resultado.filasProcesadas}</p>
         : resultado.insertados != null && <p>Insertados: {resultado.insertados} · Actualizados: {resultado.actualizados} · Rechazados: {resultado.rechazados}</p>}
       {resultado.codigoTutorHash && <p className="mt-2">Código de acceso del tutor: <strong className="font-mono text-lg">{resultado.codigoTutorHash}</strong>. Compártelo únicamente con el tutor.</p>}
+      {resultado.fingerprintId != null && <p>Identificador de huella en el lector: <strong>{resultado.fingerprintId}</strong>.</p>}
       {aviso && <p className="mt-2">{aviso}</p>}
     </div>}
   </section>

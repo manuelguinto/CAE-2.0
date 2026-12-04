@@ -88,12 +88,28 @@ public class SchoolAdministration {
 
     public void asignarLector(SchoolContext scope, String dispositivoId, String referenciaLector,
                               String alumnoId, boolean activo) {
+        asignarLector(scope, dispositivoId, referenciaLector, alumnoId, activo, null);
+    }
+
+    public void asignarFingerprint(SchoolContext scope, String dispositivoId, long fingerprint,
+                                   String referenciaLector, String alumnoId, boolean activo) {
+        if (mx.edu.cetis117.asistencia.escuela.FingerprintId.parse(fingerprint) == null) {
+            throw new IllegalArgumentException("Identificador de huella fuera de rango.");
+        }
+        asignarLector(scope, dispositivoId, referenciaLector == null ? Long.toString(fingerprint) : referenciaLector,
+                alumnoId, activo, fingerprint);
+    }
+
+    private void asignarLector(SchoolContext scope, String dispositivoId, String referenciaLector,
+                              String alumnoId, boolean activo, Long fingerprint) {
         scope.require(GESTIONAR_DISPOSITIVOS);
         String dispositivo = segmento(dispositivoId);
         String referencia = segmento(referenciaLector);
         repository.transaction(scope, session -> {
             verificarScopeTotal(session);
-            if (session.get(ALUMNOS, alumnoId).filter(doc -> Boolean.TRUE.equals(doc.get("activo"))).isEmpty()
+            if (session.get(ALUMNOS, alumnoId).filter(doc -> Boolean.TRUE.equals(doc.get("activo"))
+                        && (fingerprint == null || fingerprint.equals(mx.edu.cetis117.asistencia.escuela.FingerprintId.parse(
+                                doc.get("fingerprintId"))))).isEmpty()
                     || session.get(DISPOSITIVOS, dispositivo).filter(doc -> Boolean.TRUE.equals(doc.get("activo"))).isEmpty()) {
                 throw new IllegalArgumentException("El alumno o dispositivo no está disponible.");
             }

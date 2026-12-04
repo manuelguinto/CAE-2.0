@@ -12,6 +12,7 @@ function nonEmptyChanges(values, original) {
 
 export default function SchoolStudentEditor({ id, groups, client, onClose, onSaved }) {
   const [form, setForm] = useState(null)
+  const [fingerprintId, setFingerprintId] = useState(null)
   const original = useRef(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -28,6 +29,7 @@ export default function SchoolStudentEditor({ id, groups, client, onClose, onSav
       }
       original.current = data
       setForm(data)
+      setFingerprintId(student.fingerprintId ?? null)
     }).catch(err => {
       if (!controller.signal.aborted) setError(err.message)
     })
@@ -79,6 +81,7 @@ export default function SchoolStudentEditor({ id, groups, client, onClose, onSav
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
     {form ? <form onSubmit={save} className="space-y-4">
+      {fingerprintId != null && <p className="text-sm">Identificador de huella: <strong>{fingerprintId}</strong></p>}
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
         <label className="form-label">Nombre completo
           <input className="form-input" maxLength={200} value={form.nombre}

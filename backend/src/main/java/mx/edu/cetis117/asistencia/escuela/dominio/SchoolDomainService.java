@@ -204,7 +204,7 @@ public final class SchoolDomainService {
         guardarAlumno(context, alumnoId, nombre, grupoId, null);
     }
 
-    public String guardarAlumno(SchoolContext context, String alumnoId, String nombre, String grupoId, TutorDatos tutor) {
+    public AlumnoGuardado guardarAlumno(SchoolContext context, String alumnoId, String nombre, String grupoId, TutorDatos tutor) {
         require(context, GESTIONAR_ALUMNOS);
         String nombreValidado = text(nombre, "nombre");
         var fields = new LinkedHashMap<String, Object>(Map.of(
@@ -220,15 +220,24 @@ public final class SchoolDomainService {
                 throw unavailable();
             }
             var datosAlumno = new LinkedHashMap<>(fields);
+            Object fingerprint = previous.map(alumno -> alumno.get("fingerprintId")).orElse(null);
+            if (fingerprint == null) {
+                fingerprint = school.reservarFingerprint(alumnoId, null);
+                datosAlumno.put("fingerprintId", fingerprint);
+            }
             Object codigoAnterior = previous.map(alumno -> alumno.get("codigoTutorHash")).orElse(null);
             if (tutor != null && !(codigoAnterior instanceof String codigo && !codigo.isBlank())) {
                 datosAlumno.put("codigoTutorHash", school.emitirCodigoTutor(alumnoId));
             }
             save(school, ALUMNOS, alumnoId, previous, datosAlumno);
             Object codigoGuardado = datosAlumno.getOrDefault("codigoTutorHash", codigoAnterior);
-            return codigoGuardado instanceof String codigo && codigo.matches("[0-9]{6}") ? codigo : null;
+            return new AlumnoGuardado(alumnoId,
+                    codigoGuardado instanceof String codigo && codigo.matches("[0-9]{6}") ? codigo : null,
+                    mx.edu.cetis117.asistencia.escuela.FingerprintId.parse(fingerprint));
         });
     }
+
+    public record AlumnoGuardado(String idAlumno, String codigoTutorHash, Long fingerprintId) {}
 
     public record TutorDatos(String nombre, String parentesco, String telefono,
                              String telefonoAlternativo, String correo) {
@@ -268,6 +277,8 @@ public final class SchoolDomainService {
                 }
             }
             if (alumno.get("activo") instanceof Boolean activo) campos.put("activo", activo);
+            Long fingerprint = mx.edu.cetis117.asistencia.escuela.FingerprintId.parse(alumno.get("fingerprintId"));
+            if (fingerprint != null) campos.put("fingerprintId", fingerprint);
             if (alumno.get("tutor") instanceof Map<?, ?> tutor) {
                 var contacto = new LinkedHashMap<String, String>();
                 for (String campo : List.of("nombre", "parentesco", "telefono", "telefonoAlternativo", "correo")) {
@@ -323,6 +334,25 @@ public final class SchoolDomainService {
             datos.put("codigoTutorHash", codigo);
             school.set(ALUMNOS, alumnoId, datos);
             return codigo;
+        });
+    }
+
+    public void asignarHuellaExistente(SchoolContext context, String alumnoId, long fingerprintId) {
+        require(context, GESTIONAR_ALUMNOS);
+        if (mx.edu.cetis117.asistencia.escuela.FingerprintId.parse(fingerprintId) == null) {
+            throw new IllegalArgumentException("Identificador de huella fuera de rango.");
+        }
+        repository.transaction(context, school -> {
+            var alumno = alumnoEditable(school, alumnoId);
+            Object previo = alumno.get("fingerprintId");
+            if (previo != null) {
+                if (Long.valueOf(fingerprintId).equals(mx.edu.cetis117.asistencia.escuela.FingerprintId.parse(previo))) return null;
+                throw new SchoolEventConflictException();
+            }
+            var datos = new LinkedHashMap<>(alumno);
+            datos.put("fingerprintId", school.reservarFingerprint(alumnoId, fingerprintId));
+            school.set(ALUMNOS, alumnoId, datos);
+            return null;
         });
     }
 
@@ -552,7 +582,12 @@ public final class SchoolDomainService {
     }
 
     public record EventoAsistencia(String eventoId, String referenciaLector, String registroId, Instant instante,
-                                   Direccion direccion, String autorizacionId) {}
+                                   Direccion direccion, String autorizacionId, Long fingerprintId) {
+        public EventoAsistencia(String eventoId, String referenciaLector, String registroId, Instant instante,
+                                Direccion direccion, String autorizacionId) {
+            this(eventoId, referenciaLector, registroId, instante, direccion, autorizacionId, null);
+        }
+    }
 }
 
 

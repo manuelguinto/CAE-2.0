@@ -47,9 +47,9 @@ final class SchoolExchangeController {
             HttpServletRequest request) {
         var context = authorize(authorization, escuelaId, IMPORTAR);
         return new ResultadoCarga(importar(() -> exchange.importarAlumnos(context,
-                SchoolCsv.read(request, ALUMNOS).stream().map(fila -> new SchoolDataExchange.AlumnoFila(
+                SchoolCsv.read(request, ALUMNOS, Set.of("fingerprintId")).stream().map(fila -> new SchoolDataExchange.AlumnoFila(
                         fila.get("escuelaId"), fila.get("idAlumno"), fila.get("idGrupo"),
-                        fila.get("matricula"), fila.get("nombre"))).toList())));
+                        fila.get("matricula"), fila.get("nombre"), fila.get("fingerprintId"))).toList())));
     }
 
     @PostMapping(value = "/grupos/importaciones", consumes = "text/csv")

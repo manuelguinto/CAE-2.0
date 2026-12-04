@@ -777,13 +777,6 @@
                   "motivo": {
                     "type": "string"
                   },
-                  "direccion": {
-                    "type": "string",
-                    "enum": [
-                      "ENTRADA",
-                      "SALIDA"
-                    ]
-                  },
                   "horaEntradaLimite": {
                     "type": "string",
                     "example": "08:00"
@@ -792,14 +785,13 @@
                 "required": [
                   "id",
                   "tipo",
-                  "inicio",
-                  "fin",
                   "motivo"
                 ]
               }
             }
           }
-        }
+        },
+        "description": "La autorizaci?n pertenece al plantel de la sesi?n y se aplica hasta la medianoche local. Una autorizaci?n de otro plantel no puede usarse al registrar la salida."
       }
     },
     "/api/v2/escuelas/{escuelaId}/asistencia/eventos": {
@@ -896,18 +888,36 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128
+                  },
+                  "fingerprintId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "Identificador del alumno en el lector del plantel."
                   }
                 },
                 "required": [
                   "eventoId",
-                  "referenciaLector",
                   "instante",
                   "direccion"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "fingerprintId"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "referenciaLector"
+                    ]
+                  }
                 ]
               }
             }
           }
-        }
+        },
+        "description": "La escuela de la ruta debe coincidir con la credencial del lector. Si no se proporciona referenciaLector, se usa la asignaci?n num?rica de la ranura."
       }
     },
     "/api/v2/escuelas/{escuelaId}/membresias": {
@@ -1412,6 +1422,126 @@
             "$ref": "#/components/responses/E500"
           }
         }
+      }
+    },
+    "/api/asistencia/registrar": {
+      "post": {
+        "summary": "Registrar un evento de lector",
+        "responses": {
+          "200": {
+            "description": "Solicitud completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "registroId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "registroId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "eventoId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "referenciaLector": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "registroId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "instante": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "direccion": {
+                    "type": "string",
+                    "enum": [
+                      "ENTRADA",
+                      "SALIDA"
+                    ]
+                  },
+                  "autorizacionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "fingerprintId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "Identificador del alumno en el lector del plantel."
+                  },
+                  "escuelaId": {
+                    "type": "string",
+                    "description": "Plantel registrado en la credencial del lector."
+                  }
+                },
+                "required": [
+                  "eventoId",
+                  "instante",
+                  "direccion",
+                  "escuelaId"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "fingerprintId"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "referenciaLector"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "description": "Alternativa al endpoint escolar con escuelaId en el cuerpo; requiere la misma credencial y los mismos datos del evento.",
+        "parameters": []
       }
     }
   },

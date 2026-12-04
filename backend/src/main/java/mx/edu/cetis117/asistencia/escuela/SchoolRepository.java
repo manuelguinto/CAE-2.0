@@ -75,6 +75,7 @@ public class SchoolRepository {
         private final SchoolAccess.Scope scope;
         private final SystemAccessCodes codes;
         private final Map<DocumentReference, Mutation> pending = new LinkedHashMap<>();
+        private Map<Long, String> schoolFingerprints;
         private boolean open = true;
 
         private Session(Transaction tx, DocumentReference school, SchoolContext context, SchoolAccess.Scope scope, SystemAccessCodes codes) {
@@ -103,6 +104,55 @@ public class SchoolRepository {
             }
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "No se pudo asignar un código de tutor.");
+        }
+
+        public long reservarFingerprint(String alumnoId, Long solicitado) {
+            checkOpen();
+            if (context.permission() != SchoolPermission.GESTIONAR_ALUMNOS
+                    && context.permission() != SchoolPermission.IMPORTAR) throw new SchoolAccessDeniedException();
+            if (schoolFingerprints == null) {
+                schoolFingerprints = new LinkedHashMap<>();
+                var students = collection(SchoolCollection.ALUMNOS);
+                for (var doc : SchoolAccess.await(tx.get(students.select("fingerprintId"))).getDocuments()) {
+                    Long id = FingerprintId.parse(doc.get("fingerprintId"));
+                    if (id == null && !doc.contains("fingerprintId")) id = FingerprintId.parse(doc.getId());
+                    if (id != null) guardarPropietarioHuella(id, doc.getId());
+                }
+                var assignments = collection(SchoolCollection.ASIGNACIONES_LECTOR);
+                for (var doc : SchoolAccess.await(tx.get(assignments.select("idAlumno"))).getDocuments()) {
+                    String id = doc.getId();
+                    Long slot = FingerprintId.parse(id.substring(id.lastIndexOf(':') + 1));
+                    String owner = doc.getString("idAlumno");
+                    if (slot != null && owner != null) guardarPropietarioHuella(slot, owner);
+                }
+            }
+            if (solicitado != null) {
+                if (FingerprintId.parse(solicitado) == null || !intentarReservarFingerprint(alumnoId, solicitado)) {
+                    throw new mx.edu.cetis117.asistencia.escuela.dominio.SchoolEventConflictException();
+                }
+                return solicitado;
+            }
+            Long suggested = FingerprintId.parse(alumnoId);
+            if (suggested != null && intentarReservarFingerprint(alumnoId, suggested)) return suggested;
+            for (long slot = 1; slot <= FingerprintId.MAX; slot++) {
+                if (intentarReservarFingerprint(alumnoId, slot)) return slot;
+            }
+            throw new IllegalArgumentException("El plantel agotó los identificadores de lector disponibles.");
+        }
+
+        private void guardarPropietarioHuella(long slot, String owner) {
+            schoolFingerprints.merge(slot, owner, (first, second) -> first.equals(second) ? first : "");
+        }
+
+        private boolean intentarReservarFingerprint(String alumnoId, long slot) {
+            String owner = schoolFingerprints.get(slot);
+            if (owner != null && !alumnoId.equals(owner)) return false;
+            var reference = document(SchoolCollection.CLAVES_UNICAS, "huella-" + slot);
+            var reservation = read(reference);
+            if (reservation.isPresent()) return alumnoId.equals(reservation.get().get("idAlumno"));
+            stage(reference, Action.CREATE, Map.of("idAlumno", alumnoId));
+            schoolFingerprints.put(slot, alumnoId);
+            return true;
         }
 
         public SchoolPrincipal.Kind actorKind() { return context.principal().kind(); }

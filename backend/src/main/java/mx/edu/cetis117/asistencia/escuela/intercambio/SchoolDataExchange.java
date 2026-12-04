@@ -68,6 +68,16 @@ public class SchoolDataExchange {
                 datos.put("idGrupo", grupo);
                 datos.put("nombre", texto(fila.nombre()));
                 datos.put("matricula", matricula);
+                Long solicitado = mx.edu.cetis117.asistencia.escuela.FingerprintId.parse(fila.fingerprintId());
+                if (fila.fingerprintId() != null && !fila.fingerprintId().isBlank() && solicitado == null) {
+                    throw new IllegalArgumentException("Identificador de huella fuera de rango.");
+                }
+                if (datos.get("fingerprintId") == null) {
+                    datos.put("fingerprintId", session.reservarFingerprint(alumno, solicitado));
+                } else if (solicitado != null
+                        && !solicitado.equals(mx.edu.cetis117.asistencia.escuela.FingerprintId.parse(datos.get("fingerprintId")))) {
+                    throw new IllegalArgumentException("El identificador de huella ya fue asignado.");
+                }
                 datos.putIfAbsent("activo", true);
                 cambios.add(new CambioAlumno(alumno, datos, actual.isPresent(), nuevaClave,
                         reserva.isPresent(), liberar));
@@ -195,7 +205,12 @@ public class SchoolDataExchange {
         return doc.get(campo) instanceof String valor ? valor : null;
     }
 
-    public record AlumnoFila(String escuelaId, String idAlumno, String idGrupo, String matricula, String nombre) {}
+    public record AlumnoFila(String escuelaId, String idAlumno, String idGrupo, String matricula, String nombre,
+                             String fingerprintId) {
+        public AlumnoFila(String escuelaId, String idAlumno, String idGrupo, String matricula, String nombre) {
+            this(escuelaId, idAlumno, idGrupo, matricula, nombre, null);
+        }
+    }
     public record GrupoFila(String escuelaId, String idGrupo, String nombre) {}
     public record AlumnoExportado(String idAlumno, String idGrupo, String nombre, String matricula, boolean activo) {}
     public record GrupoExportado(String idGrupo, String nombre, boolean activo) {}
