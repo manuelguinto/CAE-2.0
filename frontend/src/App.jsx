@@ -33,22 +33,6 @@ function DemoApp() {
 
     try {
       const signal = AbortSignal.timeout(45_000)
-      if (/^[0-9]{6}$/.test(codigo)) {
-        const portal = await requestSchool(null, '/sesiones/tutor', {
-          method: 'POST', body: { codigo }, signal,
-        }).catch(error => {
-          if (error.status !== 401) throw error
-          return null
-        })
-        if (portal) {
-          const { idAlumno, nombreCompleto, idGrupo, nombreTutor, ...detail } = portal
-          const tutor = nombreTutor ? { nombre: nombreTutor } : undefined
-          setAlumnoTutor(toStudentDashboard({ idAlumno, nombreCompleto, activo: true },
-            { ...detail, grupoId: idGrupo, tutor }))
-          setSession({ tipoAcceso: 'TUTOR' })
-          return
-        }
-      }
       const canonical = await requestSchool(null, '/sesiones/codigo', {
         method: 'POST', body: { codigo }, signal,
       }).catch(error => {
@@ -68,6 +52,22 @@ function DemoApp() {
         }
         setSession({ ...canonical, school, scope: new AbortController(), tipoAcceso: 'CUENTA_ESCOLAR' })
         return
+      }
+      if (/^[0-9]{6}$/.test(codigo)) {
+        const portal = await requestSchool(null, '/sesiones/tutor', {
+          method: 'POST', body: { codigo }, signal,
+        }).catch(error => {
+          if (error.status !== 401) throw error
+          return null
+        })
+        if (portal) {
+          const { idAlumno, nombreCompleto, idGrupo, nombreTutor, ...detail } = portal
+          const tutor = nombreTutor ? { nombre: nombreTutor } : undefined
+          setAlumnoTutor(toStudentDashboard({ idAlumno, nombreCompleto, activo: true },
+            { ...detail, grupoId: idGrupo, tutor }))
+          setSession({ tipoAcceso: 'TUTOR' })
+          return
+        }
       }
       const acceso = await validarAcceso(codigo, signal)
 

@@ -159,7 +159,8 @@ public class SchoolDataExchange {
     }
 
     private static String claveMatricula(String matricula) {
-        return SchoolRepository.claveMatricula(matricula);
+        return "matricula-" + java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(matricula.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private static <T> List<T> lote(List<T> filas) {

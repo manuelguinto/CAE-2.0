@@ -147,6 +147,13 @@ export function actualizarUsuarioSistema(idUsuario, datos, codigo) {
   })
 }
 
+export function generarClaveUsuarioSistema(idUsuario, codigo) {
+  return request(`/api/usuarios-sistema/${encodeURIComponent(idUsuario)}/generar-clave`, {
+    method: 'POST',
+    headers: { 'X-Codigo-Sistema': codigo },
+  })
+}
+
 export function eliminarUsuarioSistema(idUsuario, codigo) {
   return request(`/api/usuarios-sistema/${encodeURIComponent(idUsuario)}`, {
     method: 'DELETE',

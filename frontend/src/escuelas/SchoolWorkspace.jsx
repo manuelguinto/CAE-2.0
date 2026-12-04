@@ -30,6 +30,7 @@ export default function SchoolWorkspace({ school, token, scope, onExpired, subti
   const [groupStatusRevision, setGroupStatusRevision] = useState(0)
   const [studentId, setStudentId] = useState('')
   const [editingId, setEditingId] = useState('')
+  const [studentNotice, setStudentNotice] = useState('')
   const [revision, setRevision] = useState(0)
 
   const ask = useCallback((path, options = {}) =>
@@ -71,7 +72,7 @@ export default function SchoolWorkspace({ school, token, scope, onExpired, subti
   const studentList = useMemo(() => entries(catalog.alumnos).sort(byName).map(([idAlumno, item]) => {
     const nombreCompleto = item.nombre ?? idAlumno
     return { ...item, idAlumno, nombreCompleto,
-      iniciales: String(item.iniciales ?? nombreCompleto.trim().split(/\s+/).map(word => word[0]).join('')).toUpperCase() }
+      iniciales: (String(item.iniciales ?? '').trim() || nombreCompleto.trim().split(/\s+/).map(word => word[0]).join('')).toUpperCase() }
   }), [catalog.alumnos])
   const students = useMemo(() => studentList.filter(student =>
     (!applied.idGrupo || student.idGrupo === applied.idGrupo) &&
@@ -104,11 +105,20 @@ export default function SchoolWorkspace({ school, token, scope, onExpired, subti
   }
 
   if (editingId) return <SchoolStudentEditor key={editingId} id={editingId} groups={schoolGroups}
-    client={catalogClient} onClose={() => setEditingId('')} onSaved={() => setRevision(value => value + 1)} />
+    client={catalogClient} onClose={() => setEditingId('')} onSaved={() => {
+      setEditingId('')
+      setStudentId('')
+      setSection('consulta')
+      setStudentNotice('La información del alumno se actualizó correctamente.')
+      setRevision(value => value + 1)
+    }} />
 
   if (selected) return <>
     <button type="button" className="btn-secondary" onClick={() => setStudentId('')}>Volver a administración</button>
-    <button type="button" className="btn-secondary ml-2" onClick={() => setEditingId(selected.idAlumno)}>Editar alumno</button>
+    <button type="button" className="btn-secondary ml-2" onClick={() => {
+      setStudentNotice('')
+      setEditingId(selected.idAlumno)
+    }}>Editar alumno</button>
     <Attendance key={selected.idAlumno} student={selected} client={adminClient} scope={scope} />
   </>
 
@@ -117,6 +127,7 @@ export default function SchoolWorkspace({ school, token, scope, onExpired, subti
       showUsers={Boolean(usersPanel)} onExit={() => setExitOpen(true)}
       notices={<>
         {status.errors.map(error => <p key={error} className="app-card mb-5 p-4" role="alert">{error}</p>)}
+        {section === 'consulta' && studentNotice && <p role="status" className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-700">{studentNotice}</p>}
         {exitMessage && <p className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-700" role="status">{exitMessage}</p>}
       </>}>
       {section === 'consulta' && (
@@ -125,7 +136,10 @@ export default function SchoolWorkspace({ school, token, scope, onExpired, subti
             filtros={filters} setFiltros={setFilters} loading={status.loading}
             onSearch={() => { setApplied({ ...filters }); setStudentId('') }}
             onViewStudent={student => setStudentId(student.idAlumno)}
-            onEditStudent={student => setEditingId(student.idAlumno)} />
+            onEditStudent={student => {
+              setStudentNotice('')
+              setEditingId(student.idAlumno)
+            }} />
           <SchoolGroupStatus ask={ask} scope={scope} showError={showError} revision={groupStatusRevision + revision} />
         </section>
       )}

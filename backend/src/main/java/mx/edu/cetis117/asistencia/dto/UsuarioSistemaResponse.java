@@ -5,6 +5,8 @@ public record UsuarioSistemaResponse(
         String nombre,
         String rol,
         String tituloPuesto,
-        boolean activo
+        boolean activo,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        String codigoGenerado
 ) {
 }

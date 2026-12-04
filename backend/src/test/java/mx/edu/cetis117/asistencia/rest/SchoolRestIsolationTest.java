@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -68,8 +69,6 @@ class SchoolRestIsolationTest {
     void platformCreatesSchoolAndSuperUserDelegatesOnlyWithinOwnSchool() throws Exception {
         String school = "alta-" + UUID.randomUUID();
         String admin = "admin-" + UUID.randomUUID();
-        String schoolKey = Character.toString(0xE000 + new SecureRandom().nextInt(0x1900));
-        String adminKey = "00" + UUID.randomUUID();
         String platformId = "plat-" + UUID.randomUUID();
         firestore.collection("CAEUsuariosSistema").document(platformId).set(Map.of(
                 "idUsuario", platformId, "nombre", "Plataforma ficticia", "activo", true,
@@ -95,21 +94,24 @@ class SchoolRestIsolationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("PLATAFORMA"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String platformSession = "Bearer " + json.readTree(platformResponse).path("token").asText();
-        String legacyAdminCode = "00" + UUID.randomUUID();
+        String manual = "manual-" + UUID.randomUUID();
         var legacyUser = new LinkedHashMap<String, Object>(Map.of(
-                "nombre", "Usuario ficticio", "rol", "SYSADMIN", "codigoSeguridad", legacyAdminCode));
+                "nombre", "Usuario ficticio", "rol", "SYSADMIN", "codigoSeguridad", manual));
         var created = mvc.perform(post("/api/usuarios-sistema").header("X-Codigo-Sistema", PLATFORM_KEY)
                         .contentType(MediaType.APPLICATION_JSON).content(body(legacyUser)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String legacyUserId = json.readTree(created).path("idUsuario").asText();
+        String legacyFirst = codigoEmitido(created);
         legacyUser.put("nombre", "Usuario ficticio editado");
-        mvc.perform(put("/api/usuarios-sistema/" + legacyUserId).header("X-Codigo-Sistema", PLATFORM_KEY)
-                        .contentType(MediaType.APPLICATION_JSON).content(body(legacyUser)))
-                .andExpect(status().isOk());
-        legacyUser.remove("codigoSeguridad");
-        mvc.perform(put("/api/usuarios-sistema/" + legacyUserId).header("X-Codigo-Sistema", PLATFORM_KEY)
-                        .contentType(MediaType.APPLICATION_JSON).content(body(legacyUser)))
-                .andExpect(status().isOk());
+        String legacyPath = "/api/usuarios-sistema/" + legacyUserId;
+        var legacyRenewal = mvc.perform(post(legacyPath + "/generar-clave").header("X-Codigo-Sistema", PLATFORM_KEY))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String legacyAdminCode = codigoEmitido(legacyRenewal);
+        legacyUser.put("renovacionId", json.readTree(legacyRenewal).path("renovacionId").asText());
+        mvc.perform(put(legacyPath)
+                        .header("X-Codigo-Sistema", PLATFORM_KEY).contentType(MediaType.APPLICATION_JSON).content(body(legacyUser)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.codigoGenerado").doesNotExist());
+        assertFalse(legacyFirst.equals(legacyAdminCode));
         var storedAccount = firestore.collection("CAEUsuariosSistema").whereEqualTo("idUsuario", legacyUserId)
                 .get().get().getDocuments().getFirst();
         assertTrue(storedAccount.getString("codigoHash").startsWith("pbkdf2:"));
@@ -122,27 +124,18 @@ class SchoolRestIsolationTest {
                         .content(body(Map.of("codigo", ""))))
                 .andExpect(status().isUnauthorized());
         var alta = Map.of("escuelaId", school, "nombre", "Escuela sintética alta",
-                "zonaHoraria", "America/Mexico_City", "clave", schoolKey,
+                "zonaHoraria", "America/Mexico_City", "clave", manual,
                 "nombreUsuario", "Superusuario ficticio");
         mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, person(uidA))
                         .contentType(MediaType.APPLICATION_JSON).content(body(alta)))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, platformSession)
-                        .contentType(MediaType.APPLICATION_JSON).content(body(alta)))
-                .andExpect(status().isCreated());
+        String schoolKey = codigoEmitido(mvc.perform(post("/api/v2/plataforma/escuelas")
+                        .header(HttpHeaders.AUTHORIZATION, platformSession).contentType(MediaType.APPLICATION_JSON).content(body(alta)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         String superSession = loginByCode(schoolKey, "SUPERUSUARIO", alta.get("nombre"));
         mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, superSession)
                         .contentType(MediaType.APPLICATION_JSON).content(body(alta)))
                 .andExpect(status().isForbidden());
-        var duplicate = new LinkedHashMap<>(alta);
-        duplicate.put("escuelaId", escuelaB + "-duplicado");
-        mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, platformSession)
-                        .contentType(MediaType.APPLICATION_JSON).content(body(duplicate)))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("codigo_en_uso"));
-        duplicate.put("clave", legacyCode);
-        mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, platformSession)
-                        .contentType(MediaType.APPLICATION_JSON).content(body(duplicate)))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("codigo_en_uso"));
         var raceA = new LinkedHashMap<>(alta);
         var raceB = new LinkedHashMap<>(alta);
         String racingCode = UUID.randomUUID().toString();
@@ -154,14 +147,14 @@ class SchoolRestIsolationTest {
             var gate = new java.util.concurrent.CyclicBarrier(2);
             var first = executor.submit(() -> createConcurrentSchool(gate, platformSession, raceA));
             var second = executor.submit(() -> createConcurrentSchool(gate, platformSession, raceB));
-            assertEquals(java.util.Set.of(201, 409),
-                    java.util.Set.of(first.get(30, java.util.concurrent.TimeUnit.SECONDS),
-                            second.get(30, java.util.concurrent.TimeUnit.SECONDS)));
+            assertFalse(first.get(45, java.util.concurrent.TimeUnit.SECONDS)
+                    .equals(second.get(45, java.util.concurrent.TimeUnit.SECONDS)));
         }
-        var nuevo = Map.of("usuario", admin, "clave", adminKey, "nombre", "Admin ficticio");
-        mvc.perform(post(route(school, "/administradores")).header(HttpHeaders.AUTHORIZATION, superSession)
-                        .contentType(MediaType.APPLICATION_JSON).content(body(nuevo)))
-                .andExpect(status().isCreated());
+        var nuevo = Map.of("usuario", admin, "clave", manual, "nombre", "Admin ficticio");
+        String adminKey = codigoEmitido(mvc.perform(post(route(school, "/administradores"))
+                        .header(HttpHeaders.AUTHORIZATION, superSession).contentType(MediaType.APPLICATION_JSON).content(body(nuevo)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        assertFalse(schoolKey.equals(adminKey));
         String adminSession = loginByCode(adminKey, "ADMINISTRADOR", alta.get("nombre"));
         String editRoute = "/api/v2/usuarios-sistema/" + admin;
         var edit = Map.of("nombre", "Administrador ficticio editado", "rol", "SYSADMIN",
@@ -172,6 +165,27 @@ class SchoolRestIsolationTest {
         mvc.perform(put(editRoute).header(HttpHeaders.AUTHORIZATION, platformSession)
                         .contentType(MediaType.APPLICATION_JSON).content(body(edit)))
                 .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v2/me/escuelas").header(HttpHeaders.AUTHORIZATION, adminSession))
+                .andExpect(status().isOk());
+        var preview = mvc.perform(post(editRoute + "/generar-clave").header(HttpHeaders.AUTHORIZATION, platformSession))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String updatedCode = codigoEmitido(preview);
+        assertFalse(adminKey.equals(updatedCode));
+        mvc.perform(post("/api/v2/sesiones/codigo").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("codigo", updatedCode))))
+                .andExpect(status().isUnauthorized());
+        var renewal = new LinkedHashMap<String, Object>(edit);
+        renewal.put("renovacionId", json.readTree(preview).path("renovacionId").asText());
+        mvc.perform(put(editRoute).header(HttpHeaders.AUTHORIZATION, adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(renewal)))
+                .andExpect(status().isConflict());
+        mvc.perform(put(editRoute).header(HttpHeaders.AUTHORIZATION, platformSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(renewal)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v2/me/escuelas").header(HttpHeaders.AUTHORIZATION, adminSession))
+                .andExpect(status().isUnauthorized());
+        adminKey = updatedCode;
+        adminSession = loginByCode(adminKey, "ADMINISTRADOR", alta.get("nombre"));
         var edited = firestore.collection("CAEUsuariosSistema").document(admin).get().get();
         assertEquals("Administrador ficticio editado", edited.getString("nombre"));
         assertEquals(school, edited.getString("escuelaId"));
@@ -256,12 +270,18 @@ class SchoolRestIsolationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.valido").value(false));
     }
 
-    private int createConcurrentSchool(java.util.concurrent.CyclicBarrier gate, String session,
+    private String createConcurrentSchool(java.util.concurrent.CyclicBarrier gate, String session,
             Map<String, String> fields) throws Exception {
         gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
-        return mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, session)
+        return codigoEmitido(mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, session)
                 .contentType(MediaType.APPLICATION_JSON).content(body(fields)))
-                .andReturn().getResponse().getStatus();
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+    }
+
+    private String codigoEmitido(String response) throws Exception {
+        String code = json.readTree(response).path("codigoGenerado").asText();
+        assertTrue(code.matches("[0-9]{6}"));
+        return code;
     }
 
     private String loginByCode(String code, String role, String nombreEscuela) throws Exception {
@@ -631,9 +651,41 @@ class SchoolRestIsolationTest {
     }
 
     @Test
+    void platformCreatesAndPermanentlyDeletesSchoolAdministrator() throws Exception {
+        String platformId = "plataforma-qa-" + UUID.randomUUID();
+        String platformCode = UUID.randomUUID().toString();
+        firestore.collection("CAEUsuariosSistema").document(platformId).create(Map.of(
+                "idUsuario", platformId, "nombre", "Plataforma ficticia", "activo", true,
+                "EsSuperUsuario", true, "codigoHash", platformCode)).get();
+        String platform = loginByCode(platformCode, "PLATAFORMA", null);
+        String path = "/api/v2/plataforma/escuelas/" + escuelaA + "/administradores";
+        String admin = "admin-qa-" + UUID.randomUUID();
+        String code = codigoEmitido(mvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, platform)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("usuario", admin, "nombre", "Administrador ficticio"))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        String adminSession = loginByCode(code, "ADMINISTRADOR", "Escuela ficticia");
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, platform))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].idUsuario").value(admin))
+                .andExpect(jsonPath("$..codigoHash").isEmpty());
+        mvc.perform(delete(path + "/" + admin).header(HttpHeaders.AUTHORIZATION, adminSession))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v2/plataforma/escuelas/" + escuelaB + "/administradores/" + admin)
+                        .header(HttpHeaders.AUTHORIZATION, platform)).andExpect(status().isNotFound());
+        mvc.perform(delete(path + "/" + admin).header(HttpHeaders.AUTHORIZATION, platform))
+                .andExpect(status().isNoContent());
+        assertFalse(firestore.collection("CAEUsuariosSistema").document(admin).get().get().exists());
+        assertFalse(col(escuelaA, "membresias").document(admin).get().get().exists());
+        assertTrue(firestore.collection("escuelas").document(escuelaA).get().get().exists());
+        mvc.perform(get("/api/v2/me/escuelas").header(HttpHeaders.AUTHORIZATION, adminSession))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void editsStudentAndRenewsTutorCodeOnlyInsideSchool() throws Exception {
         var student = col(escuelaA, "alumnos").document(STUDENT);
-        student.update("codigoTutorHash", "123").get();
+        student.update(Map.of("codigoTutorHash", "123", "iniciales", "FA",
+                "tutor", Map.of("nombre", "Tutor original", "telefono", "0000000000"))).get();
         String editor = "/alumnos/" + STUDENT + "/edicion";
         String codeRoute = "/alumnos/" + STUDENT + "/codigo-tutor";
         var auth = person(uidA);
@@ -649,8 +701,19 @@ class SchoolRestIsolationTest {
         mvc.perform(put(route(escuelaA, editor)).header(HttpHeaders.AUTHORIZATION, auth)
                         .contentType(MediaType.APPLICATION_JSON).content(body(cambios))).andExpect(status().isNoContent());
         assertEquals("nuevo-grupo", student.get().get().getString("idGrupo"));
-        assertEquals("00102", student.get().get().getString("matricula"));
+        assertEquals("0001", student.get().get().getString("matricula"));
+        assertEquals("FA", student.get().get().getString("iniciales"));
         assertEquals("123", student.get().get().getString("codigoTutorHash"));
+        mvc.perform(put(route(escuelaA, editor)).header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("nombre", "", "grupoId", " ",
+                                "estado", "", "tutor", Map.of("nombre", "", "correo", "tutor@example.invalid")))))
+                .andExpect(status().isNoContent());
+        var edited = student.get().get();
+        assertEquals("Alumno actualizado", edited.getString("nombre"));
+        assertEquals("nuevo-grupo", edited.getString("idGrupo"));
+        assertEquals("Tutor original", edited.getString("tutor.nombre"));
+        assertEquals("0000000000", edited.getString("tutor.telefono"));
+        assertEquals("tutor@example.invalid", edited.getString("tutor.correo"));
         mvc.perform(post(route(escuelaA, codeRoute)).header(HttpHeaders.AUTHORIZATION, person(uidB)))
                 .andExpect(status().isNotFound());
         var result = mvc.perform(post(route(escuelaA, codeRoute)).header(HttpHeaders.AUTHORIZATION, auth))
@@ -666,6 +729,19 @@ class SchoolRestIsolationTest {
                 .andExpect(status().isOk());
         mvc.perform(post("/api/v2/sesiones/tutor").contentType(MediaType.APPLICATION_JSON)
                         .content(body(Map.of("codigo", issued)))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void administratorCanOpenAttendanceForStudentWithoutMatriculaOrInitials() throws Exception {
+        col(escuelaA, "alumnos").document(STUDENT).set(Map.of(
+                "idAlumno", STUDENT, "nombre", "Alumno ficticio", "idGrupo", GROUP, "activo", false)).get();
+        col(escuelaA, "registros").document("asistencia-anterior").set(Map.of(
+                "idAlumno", STUDENT, "fechaEscolar", "2026-11-18", "estado", "ENTRADA_REGISTRADA",
+                "fechaHoraEntrada", java.util.Date.from(Instant.parse("2026-11-18T14:00:00Z")))).get();
+        mvc.perform(get(route(escuelaA, "/alumnos/" + STUDENT + "/detalle"))
+                        .header(HttpHeaders.AUTHORIZATION, person(uidA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registros['asistencia-anterior'].fechaEscolar").value("2026-11-18"));
     }
 
     @Test

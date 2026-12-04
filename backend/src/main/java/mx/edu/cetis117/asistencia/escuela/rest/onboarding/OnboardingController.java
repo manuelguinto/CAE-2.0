@@ -54,6 +54,13 @@ public final class OnboardingController {
         service.updateSystemUser(authorization, documentoId, input);
     }
 
+    @PostMapping("/usuarios-sistema/{documentoId}/generar-clave")
+    public SystemAccessCodes.RenovacionCodigo prepareSystemCode(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String documentoId) {
+        return service.prepareSystemCode(authorization, documentoId);
+    }
+
     @PutMapping("/plataforma/escuelas/{escuelaId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateSchool(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -63,17 +70,40 @@ public final class OnboardingController {
 
     @PostMapping("/plataforma/escuelas")
     @ResponseStatus(HttpStatus.CREATED)
-    public void createSchool(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+    public OnboardingService.CodigoEmitido createSchool(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody OnboardingService.CreateSchool input) {
-        service.createSchool(authorization, input);
+        return service.createSchool(authorization, input);
+    }
+
+    @GetMapping("/plataforma/escuelas/{escuelaId}/administradores")
+    public java.util.List<OnboardingService.PlatformAdministrator> listPlatformAdministrators(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId) {
+        return service.listPlatformAdministrators(authorization, escuelaId);
+    }
+
+    @PostMapping("/plataforma/escuelas/{escuelaId}/administradores")
+    @ResponseStatus(HttpStatus.CREATED)
+    public OnboardingService.CodigoEmitido createPlatformAdministrator(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @RequestBody OnboardingService.CreateAdmin input) {
+        return service.createPlatformAdministrator(authorization, escuelaId, input);
+    }
+
+    @DeleteMapping("/plataforma/escuelas/{escuelaId}/administradores/{idUsuario}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deletePlatformAdministrator(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String idUsuario) {
+        service.deletePlatformAdministrator(authorization, escuelaId, idUsuario);
     }
 
     @PostMapping("/escuelas/{escuelaId}/administradores")
     @ResponseStatus(HttpStatus.CREATED)
-    public void createAdministrator(
+    public OnboardingService.CodigoEmitido createAdministrator(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable String escuelaId, @RequestBody OnboardingService.CreateAdmin input) {
-        service.createAdministrator(authorization, escuelaId, input);
+        return service.createAdministrator(authorization, escuelaId, input);
     }
 
     public record SignIn(String usuario, String clave) {}

@@ -1,12 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const contactFields = [
   ['nombre', 'Nombre del tutor'], ['parentesco', 'Parentesco'], ['telefono', 'Teléfono', 'tel'],
   ['telefonoAlternativo', 'Teléfono alternativo', 'tel'], ['correo', 'Correo', 'email'],
 ]
 
+function nonEmptyChanges(values, original) {
+  return Object.fromEntries(Object.entries(values).filter(([key, value]) =>
+    typeof value === 'string' && value.trim() && value.trim() !== (original[key] ?? '').trim()))
+}
+
 export default function SchoolStudentEditor({ id, groups, client, onClose, onSaved }) {
   const [form, setForm] = useState(null)
+  const original = useRef(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -15,11 +21,13 @@ export default function SchoolStudentEditor({ id, groups, client, onClose, onSav
     const controller = new AbortController()
     client.getStudent(id, controller.signal).then(student => {
       if (controller.signal.aborted) return
-      setForm({
-        nombre: student.nombre ?? '', grupoId: student.idGrupo ?? '', matricula: student.matricula ?? '',
-        iniciales: student.iniciales ?? '', estado: student.activo ? 'ACTIVO' : 'INACTIVO',
+      const data = {
+        nombre: student.nombre ?? '', grupoId: student.idGrupo ?? '',
+        estado: typeof student.activo === 'boolean' ? (student.activo ? 'ACTIVO' : 'INACTIVO') : '',
         tutor: student.tutor ?? {}, codigoTutorHash: student.codigoTutorHash ?? '',
-      })
+      }
+      original.current = data
+      setForm(data)
     }).catch(err => {
       if (!controller.signal.aborted) setError(err.message)
     })
@@ -36,7 +44,6 @@ export default function SchoolStudentEditor({ id, groups, client, onClose, onSav
     setNotice('')
     try {
       await operation()
-      onSaved()
     } catch (err) {
       setError(err.message || 'No se pudo completar la operación.')
     } finally {
@@ -47,9 +54,12 @@ export default function SchoolStudentEditor({ id, groups, client, onClose, onSav
   function save(event) {
     event.preventDefault()
     const { codigoTutorHash, tutor, ...data } = form
+    const changes = nonEmptyChanges(data, original.current)
+    const contact = nonEmptyChanges(tutor, original.current.tutor)
     apply(async () => {
-      await client.updateStudent(id, { ...data, tutor: Object.keys(tutor).length ? tutor : null })
-      setNotice('Datos del alumno guardados.')
+      if (Object.keys(contact).length) changes.tutor = contact
+      if (Object.keys(changes).length) await client.updateStudent(id, changes)
+      onSaved()
     })
   }
 
@@ -71,26 +81,19 @@ export default function SchoolStudentEditor({ id, groups, client, onClose, onSav
     {form ? <form onSubmit={save} className="space-y-4">
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
         <label className="form-label">Nombre completo
-          <input className="form-input" required maxLength={200} value={form.nombre}
+          <input className="form-input" maxLength={200} value={form.nombre}
             onChange={event => change('nombre', event.target.value)} />
         </label>
         <label className="form-label">Grupo
-          <select className="form-input" required value={form.grupoId} onChange={event => change('grupoId', event.target.value)}>
+          <select className="form-input" value={form.grupoId} onChange={event => change('grupoId', event.target.value)}>
             <option value="">Selecciona un grupo activo</option>
             {groups.filter(group => group.activo === true || group.idGrupo === form.grupoId).map(group =>
               <option key={group.idGrupo} value={group.idGrupo}>{group.nombre ?? group.idGrupo}</option>)}
           </select>
         </label>
-        <label className="form-label">Matrícula
-          <input className="form-input" maxLength={48} value={form.matricula}
-            onChange={event => change('matricula', event.target.value)} />
-        </label>
-        <label className="form-label">Iniciales
-          <input className="form-input uppercase" maxLength={30} value={form.iniciales}
-            onChange={event => change('iniciales', event.target.value.toUpperCase())} />
-        </label>
         <label className="form-label">Estado
           <select className="form-input" value={form.estado} onChange={event => change('estado', event.target.value)}>
+            <option value="">Conservar estado</option>
             <option value="ACTIVO">Activo</option>
             <option value="INACTIVO">Inactivo</option>
           </select>
@@ -105,9 +108,12 @@ export default function SchoolStudentEditor({ id, groups, client, onClose, onSav
           </label>)}
         <div className="sm:col-span-2">
           <div className="flex flex-wrap items-end gap-2">
-            <label className="form-label">Código del tutor
-              <input className="form-input font-mono" readOnly value={form.codigoTutorHash} placeholder="Sin código" />
-            </label>
+            <div className="form-label">
+              <span id="codigo-tutor-etiqueta">Código del tutor</span>
+              <output aria-labelledby="codigo-tutor-etiqueta" className="form-input block min-w-32 bg-slate-50 font-mono">
+                {form.codigoTutorHash || 'Sin código'}
+              </output>
+            </div>
             <button type="button" className="btn-secondary" onClick={generate}>Generar código</button>
           </div>
           <p className="mt-2 text-xs text-cae-muted">El código nuevo se guarda de inmediato y el anterior deja de funcionar.</p>

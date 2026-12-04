@@ -281,7 +281,7 @@ public final class OnboardingService implements SchoolCredentialVerifier {
         await(firestore.collection("sesionesEscolares").document(SecretVerifier.sessionKey(token)).delete());
     }
 
-    public void createSchool(String authorization, CreateSchool fields) {
+    public CodigoEmitido createSchool(String authorization, CreateSchool fields) {
         String token = bearer(authorization);
         // Authenticate before accepting or hashing fields from a privileged request.
         Identity platform = await(firestore.runTransaction(tx -> currentIdentity(tx, token)));
@@ -291,18 +291,17 @@ public final class OnboardingService implements SchoolCredentialVerifier {
         String zone = timezone(fields.zonaHoraria());
         String login = "super-" + java.util.UUID.randomUUID();
         String personName = requiredText(fields.nombreUsuario());
-        String verifier = SystemAccessCodes.encode(fields.clave());
         String uid = login;
 
-        await(firestore.runTransaction(tx -> {
+        return await(firestore.runTransaction(tx -> {
             requirePlatform(currentIdentity(tx, token));
             var document = firestore.collection("escuelas").document(school);
             if (tx.get(document).get().exists()) {
                 throw conflict();
             }
-            createAccount(tx, uid, school, SUPER, login, fields.clave(), verifier, personName);
+            var issued = createAccount(tx, uid, school, SUPER, login, personName, null);
             tx.create(document, Map.of("nombre", name, "zonaHoraria", zone, "activo", true));
-            return null;
+            return issued;
         }));
     }
 
@@ -366,12 +365,24 @@ public final class OnboardingService implements SchoolCredentialVerifier {
                     ? "" : requiredText(input.tituloPuesto()));
             changes.put("activo", input.activo());
             changes.put("fechaActualizacion", Timestamp.now());
-            if (SystemAccessCodes.valid(input.clave())) {
-                codes.reserve(tx, input.clave(), documentId);
-                changes.put("codigoHash", SystemAccessCodes.encode(input.clave()));
-            }
+            String hash = codes.applySystemCode(tx, target, actor.uid(), input.renovacionId());
+            if (hash != null) changes.put("codigoHash", hash);
             tx.update(reference, changes);
             return null;
+        }));
+    }
+
+    public SystemAccessCodes.RenovacionCodigo prepareSystemCode(String authorization, String documentId) {
+        String token = bearer(authorization);
+        return await(firestore.runTransaction(tx -> {
+            Identity actor = currentIdentity(tx, token);
+            if (!GLOBAL.equals(actor.role()) && !isSchoolAdministrator(actor)) throw new SchoolPermissionDeniedException();
+            if (!validDocumentId(documentId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            var target = tx.get(users().document(documentId)).get();
+            if (!target.exists() || !canManageSystemUser(actor, target)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            return codes.prepareSystemCode(tx, target, actor.uid());
         }));
     }
 
@@ -422,23 +433,81 @@ public final class OnboardingService implements SchoolCredentialVerifier {
         return version == null ? 0 : version;
     }
 
-    public void createAdministrator(String authorization, String school, CreateAdmin fields) {
+    public CodigoEmitido createAdministrator(String authorization, String school, CreateAdmin fields) {
+        return createAdministrator(authorization, school, fields, false);
+    }
+
+    public CodigoEmitido createPlatformAdministrator(String authorization, String school, CreateAdmin fields) {
+        return createAdministrator(authorization, schoolId(school), fields, true);
+    }
+
+    private CodigoEmitido createAdministrator(String authorization, String school, CreateAdmin fields, boolean platform) {
         String token = bearer(authorization);
         Identity administrator = await(firestore.runTransaction(tx -> currentIdentity(tx, token)));
-        requireSchoolAdministrator(administrator, school);
+        if (platform) requirePlatform(administrator);
+        else requireSchoolAdministrator(administrator, school);
         String login = fields.usuario() == null || fields.usuario().isBlank()
                 ? "admin-" + java.util.UUID.randomUUID() : newUsername(fields.usuario());
         String name = requiredText(fields.nombre());
-        String verifier = SystemAccessCodes.encode(fields.clave());
         String uid = login;
 
-        await(firestore.runTransaction(tx -> {
+        return await(firestore.runTransaction(tx -> {
             Identity actor = currentIdentity(tx, token);
-            requireSchoolAdministrator(actor, school);
-            createAccount(tx, uid, actor.school(), ADMIN, login, fields.clave(), verifier, name, fields.tituloPuesto());
+            if (platform) {
+                requirePlatform(actor);
+                var institution = tx.get(firestore.collection("escuelas").document(school)).get();
+                if (!institution.exists()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+                if (!Boolean.TRUE.equals(institution.getBoolean("activo"))) {
+                    throw new OnboardingValidationException("Activa la escuela antes de crear un administrador.");
+                }
+            } else requireSchoolAdministrator(actor, school);
+            return createAccount(tx, uid, school, ADMIN, login, name, fields.tituloPuesto());
+        }));
+    }
+
+    public List<PlatformAdministrator> listPlatformAdministrators(String authorization, String school) {
+        String token = bearer(authorization);
+        String id = schoolId(school);
+        return await(firestore.runTransaction(tx -> {
+            requirePlatform(currentIdentity(tx, token));
+            if (!tx.get(firestore.collection("escuelas").document(id)).get().exists()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            return tx.get(users().whereEqualTo("escuelaId", id)).get().getDocuments().stream()
+                    .filter(user -> isRemovableAdministrator(user, id))
+                    .map(user -> new PlatformAdministrator(user.getId(), user.getString("nombre"),
+                            Boolean.TRUE.equals(user.getBoolean("activo"))))
+                    .sorted(java.util.Comparator.comparing(PlatformAdministrator::idUsuario)).toList();
+        }));
+    }
+
+    public void deletePlatformAdministrator(String authorization, String school, String userId) {
+        String token = bearer(authorization);
+        String id = schoolId(school);
+        if (!validDocumentId(userId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        await(firestore.runTransaction(tx -> {
+            requirePlatform(currentIdentity(tx, token));
+            var schoolRef = firestore.collection("escuelas").document(id);
+            var userRef = users().document(userId);
+            var docs = tx.getAll(schoolRef, userRef).get();
+            if (!docs.get(0).exists() || !isRemovableAdministrator(docs.get(1), id)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            codes.discardPreparedSystemCode(tx, docs.get(1));
+            tx.delete(userRef);
+            tx.delete(schoolRef.collection("membresias").document(userId));
             return null;
         }));
     }
+
+    private static boolean isRemovableAdministrator(DocumentSnapshot user, String school) {
+        return user.exists() && school.equals(user.getString("escuelaId"))
+                && !Boolean.TRUE.equals(user.getBoolean("EsSuperUsuario"))
+                && !Boolean.TRUE.equals(user.getBoolean("accesoSoloLocal"))
+                && ("SYSADMIN".equalsIgnoreCase(user.getString("rol")) || ADMIN.equalsIgnoreCase(user.getString("rol")));
+    }
+
+    public record PlatformAdministrator(String idUsuario, String nombre, boolean activo) {}
 
     private com.google.cloud.firestore.DocumentReference attemptDocument(String login) {
         return firestore.collection("limitesAccesoEscolar").document(SecretVerifier.sessionKey(login));
@@ -472,13 +541,8 @@ public final class OnboardingService implements SchoolCredentialVerifier {
         return firestore.collection(FirestoreCollections.USUARIOS_SISTEMA);
     }
 
-    private void createAccount(Transaction tx, String uid, String school, String role,
-            String login, String code, String verifier, String name) throws Exception {
-        createAccount(tx, uid, school, role, login, code, verifier, name, null);
-    }
-
-    private void createAccount(Transaction tx, String uid, String school, String role,
-            String login, String code, String verifier, String name, String title) throws Exception {
+    private CodigoEmitido createAccount(Transaction tx, String uid, String school, String role,
+            String login, String name, String title) throws Exception {
         var canonical = users().document(uid);
         if (tx.get(canonical).get().exists()
                 || tx.get(users().whereEqualTo("idUsuario", uid).limit(1)).get().size() > 0
@@ -486,15 +550,18 @@ public final class OnboardingService implements SchoolCredentialVerifier {
             throw conflict();
         }
         var schoolDoc = firestore.collection("escuelas").document(school);
-        codes.reserve(tx, code, uid);
+        String code = codes.issueSystemCode(tx, uid, null);
         tx.create(canonical, Map.of(
                 "idUsuario", uid, "usuario", login, "escuelaId", school, "activo", true, "nombre", name,
                 "EsSuperUsuario", SUPER.equals(role), "rol", "SYSADMIN",
-                "codigoHash", verifier, "tituloPuesto", title == null || title.isBlank() ? "" : requiredText(title)));
+                "codigoHash", SystemAccessCodes.encode(code), "tituloPuesto", title == null || title.isBlank() ? "" : requiredText(title)));
         tx.create(schoolDoc.collection("membresias").document(uid),
                 Map.of("uid", uid, "activo", true, "rol", role, "nombre", name,
                         "permisos", List.of("IMPORTAR", "EXPORTAR")));
+        return new CodigoEmitido(uid, code);
     }
+
+    public record CodigoEmitido(String idUsuario, String codigoGenerado) {}
 
     private Identity canonicalIdentity(Transaction tx, DocumentSnapshot account) throws Exception {
         if (!Boolean.TRUE.equals(account.getBoolean("activo"))) {
@@ -684,7 +751,8 @@ public final class OnboardingService implements SchoolCredentialVerifier {
     public record SystemUserSummary(String idUsuario, String nombre, String rol, String escuelaId,
                                     boolean activo, boolean esSuperUsuario, String documentoId, String tituloPuesto,
                                     boolean propia) {}
-    public record SystemUserUpdate(String nombre, String rol, String tituloPuesto, Boolean activo, String clave) {}
+    public record SystemUserUpdate(String nombre, String rol, String tituloPuesto, Boolean activo, String clave,
+                                   String renovacionId) {}
     public record CreateSchool(String escuelaId, String nombre, String zonaHoraria,
                                String clave, String nombreUsuario) {}
     public record CreateAdmin(String usuario, String clave, String nombre, String tituloPuesto) {}

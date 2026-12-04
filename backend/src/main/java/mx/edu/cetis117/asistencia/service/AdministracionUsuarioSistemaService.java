@@ -58,24 +58,21 @@ public class AdministracionUsuarioSistemaService {
     ) throws Exception {
         autorizar(codigo);
 
-        String codigoSeguridad = request.codigoSeguridad();
-        String hash = SystemAccessCodes.encode(codigoSeguridad);
-
         Map<String, Object> datos = new HashMap<>();
         datos.put("nombre", request.nombre().trim());
         datos.put("rol", request.rol().trim());
         datos.put("tituloPuesto", textoOpcional(request.tituloPuesto()));
-        datos.put("codigoHash", hash);
         datos.put("activo", true);
         datos.put("fechaCreacion", Timestamp.now());
 
         return transact(tx -> {
             String id = siguienteIdUsuario(tx);
             var reference = coleccion().document();
-            codes.reserve(tx, codigoSeguridad, reference.getId());
+            String codigoGenerado = codes.issueSystemCode(tx, reference.getId(), null);
+            datos.put("codigoHash", SystemAccessCodes.encode(codigoGenerado));
             datos.put("idUsuario", id);
             tx.create(reference, datos);
-            return respuesta(datos);
+            return respuesta(datos, codigoGenerado);
         });
     }
 
@@ -106,18 +103,27 @@ public class AdministracionUsuarioSistemaService {
         cambios.put("activo", activo);
         cambios.put("fechaActualizacion", Timestamp.now());
 
-        String nuevoCodigo = request.codigoSeguridad();
-        String hash = SystemAccessCodes.valid(nuevoCodigo) ? SystemAccessCodes.encode(nuevoCodigo) : null;
         return transact(tx -> {
             var current = tx.get(existente.getReference()).get();
-            if (hash != null) {
-                codes.reserve(tx, nuevoCodigo, current.getId());
-                cambios.put("codigoHash", hash);
-            }
+            String hash = codes.applySystemCode(tx, current, actor.getId(), request.renovacionId());
+            if (hash != null) cambios.put("codigoHash", hash);
             tx.update(current.getReference(), cambios);
             Map<String, Object> actualizado = new HashMap<>(current.getData());
             actualizado.putAll(cambios);
-            return respuesta(actualizado);
+            return respuesta(actualizado, null);
+        });
+    }
+
+    public SystemAccessCodes.RenovacionCodigo prepareSystemCode(String idUsuario, String codigo) throws Exception {
+        var actor = autorizar(codigo);
+        var target = buscarPorId(idUsuario);
+        if (target == null) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND);
+        return transact(tx -> {
+            var current = tx.get(target.getReference()).get();
+            if (!current.exists()) throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND);
+            return codes.prepareSystemCode(tx, current, actor.getId());
         });
     }
 
@@ -234,17 +240,17 @@ public class AdministracionUsuarioSistemaService {
     }
 
     private static UsuarioSistemaResponse respuesta(DocumentSnapshot documento) {
-        return respuesta(documento.getData());
+        return respuesta(documento.getData(), null);
     }
 
-    private static UsuarioSistemaResponse respuesta(Map<String, Object> datos) {
+    private static UsuarioSistemaResponse respuesta(Map<String, Object> datos, String codigoGenerado) {
         Object activo = datos.get("activo");
         return new UsuarioSistemaResponse(
                 String.valueOf(datos.getOrDefault("idUsuario", "")),
                 String.valueOf(datos.getOrDefault("nombre", "")),
                 String.valueOf(datos.getOrDefault("rol", "")),
                 String.valueOf(datos.getOrDefault("tituloPuesto", "")),
-                Boolean.TRUE.equals(activo)
+                Boolean.TRUE.equals(activo), codigoGenerado
         );
     }
 }

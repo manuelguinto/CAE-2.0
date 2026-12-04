@@ -3,15 +3,16 @@ import {
   actualizarUsuarioSistema,
   crearUsuarioSistema,
   eliminarUsuarioSistema,
+  generarClaveUsuarioSistema,
   listarUsuariosSistema,
 } from '../api'
+import SystemCodeField from './SystemCodeField'
 import { nombreVisibleUsuarioSistema } from '../utils/usuarioSistema'
 
 const formularioInicial = {
   nombre: '',
   rol: '',
   tituloPuesto: '',
-  codigoSeguridad: '',
   activo: true,
 }
 
@@ -24,6 +25,7 @@ export default function SystemUsersModule({ codigo, usuarioActual, schoolClient 
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
+  const [renovacion, setRenovacion] = useState(null)
 
   useEffect(() => {
     cargarUsuarios()
@@ -42,6 +44,7 @@ export default function SystemUsersModule({ codigo, usuarioActual, schoolClient 
   }
 
   function abrirNuevo() {
+    setRenovacion(null)
     setFormulario(formularioInicial)
     setIdEditando('')
     setFormularioAbierto(true)
@@ -50,17 +53,30 @@ export default function SystemUsersModule({ codigo, usuarioActual, schoolClient 
   }
 
   function abrirEdicion(usuario) {
+    setRenovacion(null)
     setFormulario({
       nombre: usuario.nombre || '',
       rol: usuario.rol || '',
       tituloPuesto: usuario.tituloPuesto || '',
-      codigoSeguridad: '',
       activo: usuario.activo,
     })
     setIdEditando(schoolClient ? usuario.documentoId : usuario.idUsuario)
     setFormularioAbierto(true)
     setError('')
     setMensaje('')
+  }
+
+  async function generarClave() {
+    setGuardando(true)
+    setError('')
+    try {
+      setRenovacion(await (schoolClient ? schoolClient.generate(idEditando)
+        : generarClaveUsuarioSistema(idEditando, codigo)))
+    } catch (err) {
+      setError(err.message || 'No se pudo generar la clave.')
+    } finally {
+      setGuardando(false)
+    }
   }
 
   function cambiarCampo(event) {
@@ -81,26 +97,40 @@ export default function SystemUsersModule({ codigo, usuarioActual, schoolClient 
         nombre: formulario.nombre.trim(),
         rol: formulario.rol.trim(),
         tituloPuesto: formulario.tituloPuesto.trim(),
-        codigoSeguridad: formulario.codigoSeguridad,
       }
+      const propia = idEditando && (schoolClient
+        ? usuarios.some(item => item.documentoId === idEditando && item.propia)
+        : String(usuarioActual?.idUsuario) === String(idEditando))
+      let resultado
+      let confirmacion
       if (idEditando) {
         datos.activo = formulario.activo
-        if (schoolClient) await schoolClient.update(idEditando, datos)
-        else await actualizarUsuarioSistema(idEditando, datos, codigo)
-        setMensaje('Usuario actualizado correctamente.')
+        if (renovacion) datos.renovacionId = renovacion.renovacionId
+        resultado = schoolClient ? await schoolClient.update(idEditando, datos)
+          : await actualizarUsuarioSistema(idEditando, datos, codigo)
+        confirmacion = 'Usuario actualizado correctamente.'
+        if (renovacion) confirmacion += propia
+          ? ' Clave actualizada: ••••••. Vuelve a iniciar sesión.'
+          : ' Clave actualizada: ••••••.'
       } else {
         if (schoolClient) {
-          await schoolClient.create(datos)
-          setMensaje('Administrador registrado correctamente.')
+          resultado = await schoolClient.create(datos)
+          confirmacion = 'Administrador registrado correctamente.'
         } else {
-          const creado = await crearUsuarioSistema(datos, codigo)
-          setMensaje(`Usuario registrado correctamente. ID asignado: ${creado.idUsuario}.`)
+          resultado = await crearUsuarioSistema(datos, codigo)
+          confirmacion = `Usuario registrado correctamente. ID asignado: ${resultado.idUsuario}.`
         }
       }
+      if (resultado?.codigoGenerado) {
+        confirmacion += ` Código de acceso: ${resultado.codigoGenerado}.`
+        if (propia) confirmacion += ' Guarda este código y vuelve a iniciar sesión.'
+      }
+      setMensaje(confirmacion)
+      setRenovacion(null)
       setFormularioAbierto(false)
       setFormulario(formularioInicial)
       setIdEditando('')
-      await cargarUsuarios()
+      if (!propia || !renovacion) await cargarUsuarios()
     } catch (err) {
       setError(err.message || 'No se pudo guardar el usuario.')
     } finally {
@@ -143,7 +173,10 @@ export default function SystemUsersModule({ codigo, usuarioActual, schoolClient 
               <h3 className="font-bold text-cae-navy">
                 {idEditando ? `Editar usuario ${idEditando}` : 'Nuevo usuario de sistema'}
               </h3>
-              <button type="button" className="btn-secondary" onClick={() => setFormularioAbierto(false)} disabled={guardando}>
+              <button type="button" className="btn-secondary" onClick={() => {
+                setRenovacion(null)
+                setFormularioAbierto(false)
+              }} disabled={guardando}>
                 Cancelar
               </button>
             </div>
@@ -153,16 +186,8 @@ export default function SystemUsersModule({ codigo, usuarioActual, schoolClient 
               {schoolClient ? <p className="self-center text-sm font-semibold">Rol: Administrador escolar</p>
                 : <Campo label="Rol" name="rol" value={formulario.rol} onChange={cambiarCampo} placeholder="Ej. Administrativo" required />}
               <Campo label="Título del puesto" name="tituloPuesto" value={formulario.tituloPuesto} onChange={cambiarCampo} placeholder="Ej. Lic" />
-              <Campo
-                label={idEditando ? 'Nuevo código de seguridad' : 'Código de seguridad'}
-                name="codigoSeguridad"
-                value={formulario.codigoSeguridad}
-                onChange={cambiarCampo}
-                placeholder={idEditando ? 'Vacío para conservar el actual' : ''}
-                required={!idEditando}
-                type="password"
-                autoComplete="new-password"
-              />
+              {idEditando && idEditando !== 'cae-plataforma-local-cloud' &&
+                <SystemCodeField code={renovacion?.codigoGenerado} onGenerate={generarClave} disabled={guardando} />}
               {idEditando && (
                 <label className="flex items-center gap-3 self-end rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold">
                   <input type="checkbox" name="activo" checked={formulario.activo} onChange={cambiarCampo}
@@ -171,7 +196,7 @@ export default function SystemUsersModule({ codigo, usuarioActual, schoolClient 
                 </label>
               )}
             </div>
-            <p className="mt-3 text-xs text-cae-muted">El ID se asigna automáticamente. El código no aparece en la consulta; al editar, déjalo vacío para conservarlo.</p>
+            {!idEditando && <p className="mt-3 text-xs text-cae-muted">El código se genera al crear la cuenta y se muestra en la confirmación.</p>}
             <button type="submit" className="btn-primary mt-4" disabled={guardando}>
               {guardando ? 'Guardando…' : idEditando ? 'Guardar cambios' : 'Registrar usuario'}
             </button>

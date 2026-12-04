@@ -164,11 +164,11 @@ public final class SchoolDomainController {
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable String escuelaId, @PathVariable String alumnoId, @RequestBody JsonNode request) {
         var context = humanContext(authorization, escuelaId, GESTIONAR_ALUMNOS);
-        var input = body(request, EditarAlumnoBody.class, java.util.Set.of("tutor"), "nombre", "grupoId", "estado");
+        var input = body(request, EditarAlumnoBody.class, java.util.Set.of("tutor"));
         var tutor = input.tutor() == null || input.tutor().isNull() ? null
                 : body(input.tutor(), SchoolDomainService.TutorDatos.class);
         domain.editarAlumno(context, alumnoId, new SchoolDomainService.EdicionAlumno(
-                input.nombre(), input.grupoId(), input.matricula(), input.iniciales(), input.estado(), tutor));
+                input.nombre(), input.grupoId(), input.estado(), tutor));
     }
 
     @PostMapping("/alumnos/{alumnoId}/codigo-tutor")

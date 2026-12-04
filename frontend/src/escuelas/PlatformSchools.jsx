@@ -35,6 +35,7 @@ export default function PlatformSchools({ session, revision, onExpired }) {
 
 function SchoolSettings({ initial, session, onExpired }) {
   const [school, setSchool] = useState(initial)
+  const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
 
@@ -67,7 +68,7 @@ function SchoolSettings({ initial, session, onExpired }) {
   }
 
   return (
-    <details className="rounded-xl border border-[#dbe5ef] p-4">
+    <details className="rounded-xl border border-[#dbe5ef] p-4" onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold text-cae-navy">
         {school.nombre} · {school.escuelaId} · {school.activo ? 'Activa' : 'Inactiva'}
       </summary>
@@ -83,6 +84,96 @@ function SchoolSettings({ initial, session, onExpired }) {
         </fieldset>
         {notice && <p role="status" className="mt-2">{notice}</p>}
       </form>
+      {open && <SchoolAdministrators school={school} session={session} onExpired={onExpired} />}
     </details>
   )
+}
+
+function SchoolAdministrators({ school, session, onExpired }) {
+  const [admins, setAdmins] = useState(null)
+  const [adding, setAdding] = useState(false)
+  const [deleting, setDeleting] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [revision, refresh] = useState(0)
+  const path = `${endpoint}/${pathSegment(school.escuelaId)}/administradores`
+  const { token, scope } = session
+
+  useEffect(() => {
+    const controller = new AbortController()
+    requestSchool(token, path, { signal: AbortSignal.any([controller.signal, scope.signal]) })
+      .then(result => { if (!controller.signal.aborted && !scope.signal.aborted) setAdmins(result) })
+      .catch(failure => {
+        if (controller.signal.aborted || scope.signal.aborted) return
+        if (failure.status === 401) onExpired()
+        else setError(schoolErrorMessage(failure))
+      })
+    return () => controller.abort()
+  }, [token, scope, path, onExpired, revision])
+
+  async function change(method, suffix, body, message) {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await requestSchool(token, path + suffix, { signal: scope.signal, method, body })
+      if (scope.signal.aborted) return
+      setNotice(result?.codigoGenerado ? `${message} Código de acceso: ${result.codigoGenerado}.` : message)
+      setAdding(false)
+      setDeleting('')
+      refresh(value => value + 1)
+    } catch (failure) {
+      if (scope.signal.aborted) return
+      if (failure.status === 401) onExpired()
+      else setError(schoolErrorMessage(failure))
+    } finally {
+      if (!scope.signal.aborted) setBusy(false)
+    }
+  }
+
+  function create(event) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    change('POST', '', {
+      nombre: data.get('nombre').trim(), tituloPuesto: data.get('tituloPuesto').trim(),
+    }, 'Administrador creado y vinculado a esta escuela.')
+  }
+
+  return <section className="mt-5 space-y-3 border-t border-slate-200 pt-4">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="font-bold text-cae-navy">Administradores de la escuela</h3>
+      <button type="button" className="btn-secondary" disabled={busy || !school.activo || adding}
+        onClick={() => { setAdding(true); setDeleting('') }}>Crear administrador</button>
+    </div>
+    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    {notice && <p role="status" className="text-sm font-semibold text-emerald-700">{notice}</p>}
+    {!admins && !error && <p role="status">Cargando administradores…</p>}
+    {admins?.length === 0 && <p className="text-sm text-cae-muted">Esta escuela no tiene administradores registrados.</p>}
+    {admins?.map(admin => <div key={admin.idUsuario} className="rounded-xl border border-slate-200 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p>{admin.nombre} · {admin.activo ? 'Activo' : 'Inactivo'}</p>
+        {deleting !== admin.idUsuario && <button type="button" className="btn-secondary text-red-700" disabled={busy}
+          onClick={() => { setDeleting(admin.idUsuario); setAdding(false) }}>Eliminar administrador</button>}
+      </div>
+      {deleting === admin.idUsuario && <div className="mt-2 flex flex-wrap items-center gap-2">
+        <p className="text-sm text-red-800">¿Eliminar definitivamente a este administrador? Perderá el acceso al plantel.</p>
+        <button type="button" className="rounded-xl bg-red-700 px-4 py-2 font-semibold text-white" disabled={busy}
+          onClick={() => change('DELETE', '/' + pathSegment(admin.idUsuario), undefined, 'Administrador eliminado.')}>Confirmar eliminación</button>
+        <button type="button" className="btn-secondary" disabled={busy} onClick={() => setDeleting('')}>Cancelar</button>
+      </div>}
+    </div>)}
+    {adding && <form onSubmit={create} className="rounded-xl bg-slate-50 p-4">
+      <fieldset disabled={busy} className="grid items-end gap-3 sm:grid-cols-2">
+        <legend className="sr-only">Nuevo administrador de escuela</legend>
+        <label className="form-label">Nombre<input className="form-input" name="nombre" required /></label>
+        <label className="form-label">Puesto<input className="form-input" name="tituloPuesto" /></label>
+        <p className="text-sm text-cae-muted">El código de acceso se generará al guardar.</p>
+        <div className="flex gap-2">
+          <button className="btn-primary" type="submit">Guardar administrador</button>
+          <button className="btn-secondary" type="button" onClick={() => setAdding(false)}>Cancelar</button>
+        </div>
+      </fieldset>
+    </form>}
+  </section>
 }

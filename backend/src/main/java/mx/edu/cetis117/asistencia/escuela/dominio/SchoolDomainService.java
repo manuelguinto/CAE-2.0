@@ -142,7 +142,7 @@ public final class SchoolDomainService {
             if (!school.hasSchoolWideScope()) {
                 throw new SchoolAccessDeniedException();
             }
-            var alumno = active(school, ALUMNOS, alumnoId);
+            var alumno = existing(school, ALUMNOS, alumnoId);
             var tutor = new LinkedHashMap<String, String>();
             if (alumno.get("tutor") instanceof Map<?, ?> datos) {
                 for (String campo : List.of("nombre", "parentesco", "telefono", "telefonoAlternativo", "correo")) {
@@ -254,21 +254,20 @@ public final class SchoolDomainService {
         }
     }
 
-    public record EdicionAlumno(String nombre, String grupoId, String matricula, String iniciales, String estado,
-                                TutorDatos tutor) {}
+    public record EdicionAlumno(String nombre, String grupoId, String estado, TutorDatos tutor) {}
 
     public Map<String, Object> alumnoParaEditar(SchoolContext context, String alumnoId) {
         require(context, GESTIONAR_ALUMNOS);
         return repository.readOnly(context, school -> {
             var alumno = alumnoEditable(school, alumnoId);
             var campos = new LinkedHashMap<String, Object>();
-            for (String campo : List.of("nombre", "idGrupo", "matricula", "iniciales", "codigoTutorHash")) {
+            for (String campo : List.of("nombre", "idGrupo", "codigoTutorHash")) {
                 if (alumno.get(campo) instanceof String valor
                         && (!"codigoTutorHash".equals(campo) || valor.matches("[0-9]{1,6}"))) {
                     campos.put(campo, valor);
                 }
             }
-            campos.put("activo", Boolean.TRUE.equals(alumno.get("activo")));
+            if (alumno.get("activo") instanceof Boolean activo) campos.put("activo", activo);
             if (alumno.get("tutor") instanceof Map<?, ?> tutor) {
                 var contacto = new LinkedHashMap<String, String>();
                 for (String campo : List.of("nombre", "parentesco", "telefono", "telefonoAlternativo", "correo")) {
@@ -282,27 +281,34 @@ public final class SchoolDomainService {
 
     public void editarAlumno(SchoolContext context, String alumnoId, EdicionAlumno cambios) {
         require(context, GESTIONAR_ALUMNOS);
-        String nombre = TutorDatos.tutorText(text(cambios.nombre(), "nombre"), 200);
-        String matricula = TutorDatos.tutorText(cambios.matricula(), 48);
-        if (!matricula.isEmpty() && !matricula.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,47}")) {
-            throw new IllegalArgumentException("Matrícula inválida.");
-        }
-        if (!List.of("ACTIVO", "INACTIVO").contains(cambios.estado())) {
+        String nombre = TutorDatos.tutorText(cambios.nombre(), 200);
+        String grupo = Objects.toString(cambios.grupoId(), "").strip();
+        String estado = Objects.toString(cambios.estado(), "").strip();
+        if (!estado.isEmpty() && !List.of("ACTIVO", "INACTIVO").contains(estado)) {
             throw new IllegalArgumentException("Estado inválido.");
         }
         repository.transaction(context, school -> {
             var alumno = alumnoEditable(school, alumnoId);
-            if (!cambios.grupoId().equals(alumno.get("idGrupo"))) active(school, GRUPOS, cambios.grupoId());
-            school.actualizarReservaMatricula(alumnoId,
-                    alumno.get("matricula") instanceof String anterior ? anterior : null, matricula);
             var datos = new LinkedHashMap<>(alumno);
-            datos.put("nombre", nombre);
-            datos.put("idGrupo", cambios.grupoId());
-            datos.put("matricula", matricula);
-            datos.put("iniciales", TutorDatos.tutorText(cambios.iniciales(), 30).toUpperCase(java.util.Locale.ROOT));
-            datos.put("activo", "ACTIVO".equals(cambios.estado()));
-            if (cambios.tutor() != null) datos.put("tutor", cambios.tutor().editableFields());
-            school.set(ALUMNOS, alumnoId, datos);
+            if (!nombre.isEmpty()) datos.put("nombre", nombre);
+            if (!grupo.isEmpty() && !grupo.equals(alumno.get("idGrupo"))) {
+                active(school, GRUPOS, grupo);
+                datos.put("idGrupo", grupo);
+            }
+            if (!estado.isEmpty()) datos.put("activo", "ACTIVO".equals(estado));
+            if (cambios.tutor() != null) {
+                var contacto = new LinkedHashMap<String, Object>();
+                if (alumno.get("tutor") instanceof Map<?, ?> previo) {
+                    previo.forEach((key, value) -> {
+                        if (key instanceof String campo) contacto.put(campo, value);
+                    });
+                }
+                cambios.tutor().editableFields().forEach((campo, valor) -> {
+                    if (!valor.isEmpty()) contacto.put(campo, valor);
+                });
+                if (!contacto.isEmpty()) datos.put("tutor", contacto);
+            }
+            if (!datos.equals(alumno)) school.set(ALUMNOS, alumnoId, datos);
             return null;
         });
     }

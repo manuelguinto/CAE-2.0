@@ -7,6 +7,7 @@ public record ActualizarUsuarioSistemaRequest(
         @NotBlank String rol,
         String tituloPuesto,
         String codigoSeguridad,
-        Boolean activo
+        Boolean activo,
+        String renovacionId
 ) {
 }
