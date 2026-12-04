@@ -22,8 +22,10 @@ public class ApiExceptionHandler {
     @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
     public org.springframework.http.ResponseEntity<Map<String, Object>> handleStatus(
             org.springframework.web.server.ResponseStatusException exception) {
+        String reason = exception.getReason();
+        if ("codigo_en_uso".equals(reason)) reason = "Ese c\u00f3digo de acceso ya est\u00e1 en uso";
         return org.springframework.http.ResponseEntity.status(exception.getStatusCode())
-                .body(Map.of("error", exception.getReason() == null ? "Peticion rechazada" : exception.getReason()));
+                .body(Map.of("error", reason == null ? "Peticion rechazada" : reason));
     }
 
     @ExceptionHandler(org.springframework.web.bind.ServletRequestBindingException.class)

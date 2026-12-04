@@ -15,7 +15,7 @@ const formularioInicial = {
   activo: true,
 }
 
-export default function SystemUsersModule({ codigo, usuarioActual }) {
+export default function SystemUsersModule({ codigo, usuarioActual, schoolClient }) {
   const [usuarios, setUsuarios] = useState([])
   const [formulario, setFormulario] = useState(formularioInicial)
   const [idEditando, setIdEditando] = useState('')
@@ -27,13 +27,13 @@ export default function SystemUsersModule({ codigo, usuarioActual }) {
 
   useEffect(() => {
     cargarUsuarios()
-  }, [codigo])
+  }, [codigo, schoolClient])
 
   async function cargarUsuarios() {
     setCargando(true)
     setError('')
     try {
-      setUsuarios(await listarUsuariosSistema(codigo) || [])
+      setUsuarios(await (schoolClient ? schoolClient.list() : listarUsuariosSistema(codigo)) || [])
     } catch (err) {
       setError(err.message || 'No se pudo consultar a los usuarios del sistema.')
     } finally {
@@ -57,7 +57,7 @@ export default function SystemUsersModule({ codigo, usuarioActual }) {
       codigoSeguridad: '',
       activo: usuario.activo,
     })
-    setIdEditando(usuario.idUsuario)
+    setIdEditando(schoolClient ? usuario.documentoId : usuario.idUsuario)
     setFormularioAbierto(true)
     setError('')
     setMensaje('')
@@ -81,15 +81,21 @@ export default function SystemUsersModule({ codigo, usuarioActual }) {
         nombre: formulario.nombre.trim(),
         rol: formulario.rol.trim(),
         tituloPuesto: formulario.tituloPuesto.trim(),
-        codigoSeguridad: formulario.codigoSeguridad.trim(),
+        codigoSeguridad: formulario.codigoSeguridad,
       }
       if (idEditando) {
         datos.activo = formulario.activo
-        await actualizarUsuarioSistema(idEditando, datos, codigo)
+        if (schoolClient) await schoolClient.update(idEditando, datos)
+        else await actualizarUsuarioSistema(idEditando, datos, codigo)
         setMensaje('Usuario actualizado correctamente.')
       } else {
-        const creado = await crearUsuarioSistema(datos, codigo)
-        setMensaje(`Usuario registrado correctamente. ID asignado: ${creado.idUsuario}.`)
+        if (schoolClient) {
+          await schoolClient.create(datos)
+          setMensaje('Administrador registrado correctamente.')
+        } else {
+          const creado = await crearUsuarioSistema(datos, codigo)
+          setMensaje(`Usuario registrado correctamente. ID asignado: ${creado.idUsuario}.`)
+        }
       }
       setFormularioAbierto(false)
       setFormulario(formularioInicial)
@@ -106,8 +112,9 @@ export default function SystemUsersModule({ codigo, usuarioActual }) {
     setError('')
     setMensaje('')
     try {
-      await eliminarUsuarioSistema(usuario.idUsuario, codigo)
-      setMensaje(`Se eliminó el usuario ${usuario.idUsuario}.`)
+      if (schoolClient) await schoolClient.update(usuario.documentoId, { ...usuario, activo: false })
+      else await eliminarUsuarioSistema(usuario.idUsuario, codigo)
+      setMensaje(`Se desactivó el usuario ${usuario.idUsuario}.`)
       await cargarUsuarios()
     } catch (err) {
       setError(err.message || 'No se pudo eliminar el usuario.')
@@ -143,7 +150,8 @@ export default function SystemUsersModule({ codigo, usuarioActual }) {
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Campo label="Nombre completo" name="nombre" value={formulario.nombre} onChange={cambiarCampo} required />
-              <Campo label="Rol" name="rol" value={formulario.rol} onChange={cambiarCampo} placeholder="Ej. Administrativo" required />
+              {schoolClient ? <p className="self-center text-sm font-semibold">Rol: Administrador escolar</p>
+                : <Campo label="Rol" name="rol" value={formulario.rol} onChange={cambiarCampo} placeholder="Ej. Administrativo" required />}
               <Campo label="Título del puesto" name="tituloPuesto" value={formulario.tituloPuesto} onChange={cambiarCampo} placeholder="Ej. Lic" />
               <Campo
                 label={idEditando ? 'Nuevo código de seguridad' : 'Código de seguridad'}
@@ -157,7 +165,8 @@ export default function SystemUsersModule({ codigo, usuarioActual }) {
               />
               {idEditando && (
                 <label className="flex items-center gap-3 self-end rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold">
-                  <input type="checkbox" name="activo" checked={formulario.activo} onChange={cambiarCampo} />
+                  <input type="checkbox" name="activo" checked={formulario.activo} onChange={cambiarCampo}
+                    disabled={schoolClient && usuarios.some(item => item.documentoId === idEditando && item.propia)} />
                   Usuario activo
                 </label>
               )}
@@ -187,7 +196,7 @@ export default function SystemUsersModule({ codigo, usuarioActual }) {
               </thead>
               <tbody>
                 {usuarios.map(item => (
-                  <tr key={item.idUsuario} className="border-t border-slate-200">
+                  <tr key={item.documentoId ?? item.idUsuario} className="border-t border-slate-200">
                     <td className="p-3 font-semibold">{item.idUsuario}</td>
                     <td className="p-3">{nombreVisibleUsuarioSistema(item)}</td>
                     <td className="p-3">{item.rol}</td>
@@ -198,12 +207,12 @@ export default function SystemUsersModule({ codigo, usuarioActual }) {
                     </td>
                     <td className="p-3">
                       <div className="flex flex-wrap gap-2">
-                        <button type="button" className="btn-secondary px-3 py-2" onClick={() => abrirEdicion(item)}>
+                        {(!schoolClient || item.documentoId) && <button type="button" className="btn-secondary px-3 py-2" onClick={() => abrirEdicion(item)}>
                           Editar
-                        </button>
-                        {item.activo && item.idUsuario !== usuarioActual?.idUsuario && (
+                        </button>}
+                        {item.activo && (schoolClient ? item.documentoId && !item.propia : item.idUsuario !== usuarioActual?.idUsuario) && (
                           <button type="button" className="btn-secondary px-3 py-2" onClick={() => eliminar(item)}>
-                            Eliminar
+                            {schoolClient ? 'Desactivar' : 'Eliminar'}
                           </button>
                         )}
                       </div>

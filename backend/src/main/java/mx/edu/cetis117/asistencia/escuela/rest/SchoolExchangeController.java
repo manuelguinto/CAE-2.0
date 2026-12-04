@@ -87,6 +87,13 @@ final class SchoolExchangeController {
         return reports.monitorear(authorize(authorization, escuelaId, MONITOREAR), fecha, grupoId);
     }
 
+    @GetMapping("/monitoreo/detalle")
+    SchoolReports.Detalle monitoreoDetallado(@PathVariable String escuelaId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
+        return reports.monitoreoDetallado(authorize(authorization, escuelaId, MONITOREAR), fecha);
+    }
+
     @GetMapping(value = "/monitoreo/exportacion", produces = "text/csv")
     ResponseEntity<String> exportarMonitoreo(@PathVariable String escuelaId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

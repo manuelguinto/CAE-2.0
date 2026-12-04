@@ -1,17 +1,34 @@
-﻿import { useCallback, useEffect, useState } from 'react'
-import { pathSegment, requestSchool, schoolErrorMessage, schoolPath } from './api'
+﻿import { useCallback, useEffect, useMemo, useState } from 'react'
+import AdminFrame from '../components/AdminFrame'
+import CatalogRegistration from '../components/CatalogRegistration'
+import AdminStudents from '../components/AdminStudents'
+import AuthorizationModule from '../components/AuthorizationModule'
+import SuspensionsModule from '../components/SuspensionsModule'
+import GeneralExitModal from '../components/GeneralExitModal'
+import SchoolGroupStatus from './SchoolGroupStatus'
+import TutorDashboard from '../components/TutorDashboard'
+import { createSchoolAdministrationClient } from './administrationClient'
+import GroupScheduleEditor from './GroupScheduleEditor'
+import SchoolMonitoring from './SchoolMonitoring'
+import { createSchoolCatalogClient } from './catalogClient'
+import { requestSchool, schoolErrorMessage, schoolPath } from './api'
 
 const entries = data => Object.entries(data ?? {})
 const byName = (a, b) => String(a[1].nombre ?? a[0]).localeCompare(String(b[1].nombre ?? b[0]), 'es')
 const emptyCatalog = { grupos: {}, alumnos: {} }
 
-export default function SchoolWorkspace({ school, token, scope, onExpired }) {
+export default function SchoolWorkspace({ school, token, scope, onExpired, subtitle, usersPanel }) {
   const [catalog, setCatalog] = useState(emptyCatalog)
   const [status, setStatus] = useState({ loading: true, errors: [] })
-  const [group, setGroup] = useState('')
-  const [query, setQuery] = useState('')
+  const [section, setSection] = useState('consulta')
+  const [filters, setFilters] = useState({ idGrupo: '', nombre: '', iniciales: '' })
+  const [applied, setApplied] = useState(filters)
+  const [exitOpen, setExitOpen] = useState(false)
+  const [exitBusy, setExitBusy] = useState(false)
+  const [exitMessage, setExitMessage] = useState('')
+  const [groupStatusRevision, setGroupStatusRevision] = useState(0)
   const [studentId, setStudentId] = useState('')
-  const [operation, setOperation] = useState({ loading: false, message: '' })
+  const [revision, setRevision] = useState(0)
 
   const ask = useCallback((path, options = {}) =>
     requestSchool(token, schoolPath(school.escuelaId) + path, { signal: scope.signal, ...options }),
@@ -30,192 +47,113 @@ export default function SchoolWorkspace({ school, token, scope, onExpired }) {
   useEffect(() => {
     let current = true
     const loaded = async () => {
-      const lists = await Promise.allSettled([ask('/grupos'), ask('/alumnos')])
-      if (!current || scope.signal.aborted) return
-      if (lists.some(item => item.status === 'rejected' && item.reason.status === 401)) {
-        showError(lists.find(item => item.status === 'rejected' && item.reason.status === 401).reason)
-        return
+      try {
+        const result = await ask('/catalogo')
+        if (!current || scope.signal.aborted) return
+        setCatalog(result)
+        setStatus({ loading: false, errors: [] })
+      } catch (error) {
+        if (!current || scope.signal.aborted) return
+        const message = showError(error)
+        setStatus({ loading: false, errors: message ? [message] : [] })
       }
-      setCatalog({
-        grupos: lists[0].status === 'fulfilled' ? lists[0].value : {},
-        alumnos: lists[1].status === 'fulfilled' ? lists[1].value : {},
-      })
-      setStatus({
-        loading: false,
-        errors: lists.flatMap((item, index) => item.status === 'rejected'
-          ? [`${index ? 'Alumnos' : 'Grupos'}: ${schoolErrorMessage(item.reason)}`] : []),
-      })
     }
-    loaded()
-    return () => { current = false }
-  }, [ask, scope, showError, operation.saved])
+    const initialLoad = setTimeout(loaded, 0)
+    return () => {
+      clearTimeout(initialLoad)
+      current = false
+    }
+  }, [ask, scope, showError, revision])
 
-  const groups = entries(catalog.grupos).sort(byName)
-  const students = entries(catalog.alumnos).filter(([id, student]) =>
-    (!group || student.idGrupo === group) &&
-    (!query.trim() || `${student.nombre ?? ''} ${id}`.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')))
-  ).sort(byName)
+  const groups = useMemo(() => entries(catalog.grupos).sort(byName), [catalog.grupos])
+  const studentList = useMemo(() => entries(catalog.alumnos).sort(byName).map(([idAlumno, item]) => {
+    const nombreCompleto = item.nombre ?? idAlumno
+    return { ...item, idAlumno, nombreCompleto,
+      iniciales: String(item.iniciales ?? nombreCompleto.trim().split(/\s+/).map(word => word[0]).join('')).toUpperCase() }
+  }), [catalog.alumnos])
+  const students = useMemo(() => studentList.filter(student =>
+    (!applied.idGrupo || student.idGrupo === applied.idGrupo) &&
+    student.nombreCompleto.toLocaleLowerCase('es').includes(applied.nombre.trim().toLocaleLowerCase('es')) &&
+    student.iniciales.includes(applied.iniciales.trim().toUpperCase())
+  ), [studentList, applied])
+  const catalogClient = useMemo(() => createSchoolCatalogClient(ask, showError), [ask, showError])
+  const schoolGroups = groups.map(([idGrupo, group]) => ({ ...group, idGrupo }))
 
-  async function save(event, type) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const data = new FormData(form)
-    const id = data.get('id').trim()
-    const nombre = data.get('nombre').trim()
-    if (!id || !nombre || operation.loading) return
-    setOperation(previous => ({ ...previous, loading: true, message: '' }))
+  const adminClient = useMemo(() => createSchoolAdministrationClient(ask, showError, studentList, groups),
+    [ask, showError, studentList, groups])
+  const actor = { nombre: subtitle ?? school.nombre }
+  const selected = students.find(student => student.idAlumno === studentId)
+
+  async function authorize(fields) {
+    const result = await adminClient.authorize(fields)
+    setGroupStatusRevision(value => value + 1)
+    return result
+  }
+
+  async function confirmExit(fields) {
+    setExitBusy(true)
     try {
-      await ask(`/${type}/${pathSegment(id)}`, {
-        method: 'PUT',
-        body: type === 'alumnos' ? { nombre, grupoId: data.get('group') } : { nombre },
-      })
-      if (scope.signal.aborted) return
-      form.reset()
-      setOperation(previous => ({ loading: false, message: 'Cambios guardados.', saved: (previous.saved ?? 0) + 1 }))
-    } catch (error) {
-      const message = showError(error)
-      if (!scope.signal.aborted) setOperation(previous => ({ ...previous, loading: false, message }))
+      const result = await authorize(fields)
+      setExitMessage(result.mensaje)
+      setExitOpen(false)
+    } finally {
+      setExitBusy(false)
     }
   }
 
-  async function download(type) {
-    if (operation.loading) return
-    setOperation(previous => ({ ...previous, loading: true, message: '' }))
-    try {
-      const search = type === 'alumnos' && group ? `?${new URLSearchParams({ grupoId: group })}` : ''
-      const file = await ask(`/${type}/exportacion${search}`, { csv: true })
-      if (scope.signal.aborted) return
-      const link = document.createElement('a')
-      const url = URL.createObjectURL(file)
-      link.href = url
-      link.download = `${type}-${school.escuelaId.replace(/[^\w-]/g, '-')}.csv`
-      link.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setOperation(previous => ({ ...previous, loading: false, message: 'Descarga preparada.' }))
-    } catch (error) {
-      const message = showError(error)
-      if (!scope.signal.aborted) setOperation(previous => ({ ...previous, loading: false, message }))
-    }
-  }
+  if (selected) return <>
+    <button type="button" className="btn-secondary" onClick={() => setStudentId('')}>Volver a administraci?n</button>
+    <Attendance key={selected.idAlumno} student={selected} client={adminClient} scope={scope} />
+  </>
 
   return (
-    <div className="space-y-5">
-      <p className="sr-only" role="status">Plantel activo {school.nombre}</p>
-      {status.errors.map(error => <p key={error} className="app-card p-4" role="alert">{error}</p>)}
-      {status.loading ? <p role="status">Cargando el contexto escolar…</p> : (
-        <section className="app-card space-y-4 p-5" aria-labelledby="catalog-heading">
-          <h2 className="section-title" id="catalog-heading">Grupos y alumnos</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="form-label">Grupo
-              <select className="form-input mt-1" value={group} onChange={event => { setGroup(event.target.value); setStudentId('') }}>
-                <option value="">Todos los grupos disponibles</option>
-                {groups.map(([id, item]) => <option key={id} value={id}>{item.nombre ?? id}</option>)}
-              </select>
-            </label>
-            <label className="form-label">Buscar alumno
-              <input className="form-input mt-1" type="search" value={query} onChange={event => { setQuery(event.target.value); setStudentId('') }} />
-            </label>
-          </div>
-          {students.length ? (
-            <ul className="divide-y divide-[#dbe5ef]">
-              {students.map(([id, student]) => (
-                <li key={id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <div>
-                    <p className="font-semibold text-cae-navy">{student.nombre ?? id}</p>
-                    <p className="text-sm text-cae-muted">{catalog.grupos?.[student.idGrupo]?.nombre ?? student.idGrupo}</p>
-                  </div>
-                  <button className="btn-secondary" type="button" aria-pressed={studentId === id} onClick={() => setStudentId(id)}>
-                    Ver asistencia<span className="sr-only"> de {student.nombre ?? id}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="text-sm text-cae-muted">No hay alumnos disponibles para esta consulta.</p>}
+    <AdminFrame subtitle={subtitle ?? school.nombre} section={section} onSection={setSection}
+      showUsers={Boolean(usersPanel)} onExit={() => setExitOpen(true)}
+      notices={<>
+        {status.errors.map(error => <p key={error} className="app-card mb-5 p-4" role="alert">{error}</p>)}
+        {exitMessage && <p className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-700" role="status">{exitMessage}</p>}
+      </>}>
+      {section === 'consulta' && (
+        <section aria-label="Consulta de alumnos" className="space-y-5">
+          <AdminStudents alumnos={students} grupos={groups.map(([idGrupo, item]) => ({ idGrupo, nombre: item.nombre ?? idGrupo }))}
+            filtros={filters} setFiltros={setFilters} loading={status.loading}
+            onSearch={() => { setApplied({ ...filters }); setStudentId('') }}
+            onViewStudent={student => setStudentId(student.idAlumno)} />
+          <SchoolGroupStatus ask={ask} scope={scope} showError={showError} revision={groupStatusRevision + revision} />
         </section>
       )}
-      {studentId && students.some(([id]) => id === studentId) && (
-        <Attendance key={studentId} studentId={studentId} studentName={catalog.alumnos[studentId].nombre} ask={ask} scope={scope} showError={showError} />
-      )}
-      <details className="app-card space-y-4 p-5">
-        <summary className="cursor-pointer font-bold text-cae-navy">Gestión y descargas sujetas a permisos del plantel</summary>
-        {operation.message && <p role="status">{operation.message}</p>}
-        <div className="flex flex-wrap gap-2">
-          <a className="btn-secondary" href={`${import.meta.env.BASE_URL}plantillas/CAE2-Carga-Masiva-V2.xlsm`} download>
-            Descargar plantilla Excel v2
-          </a>
-          <button type="button" className="btn-secondary" disabled={operation.loading} onClick={() => download('grupos')}>Descargar grupos CSV</button>
-          <button type="button" className="btn-secondary" disabled={operation.loading} onClick={() => download('alumnos')}>Descargar alumnos CSV</button>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <CatalogForm title="Guardar grupo" onSubmit={event => save(event, 'grupos')} disabled={operation.loading} />
-          <CatalogForm title="Guardar alumno" onSubmit={event => save(event, 'alumnos')} groups={groups} disabled={operation.loading || !groups.length} />
-        </div>
-      </details>
-    </div>
+      {section === 'registro' && <CatalogRegistration grupos={schoolGroups} schoolClient={catalogClient}
+        onSaved={() => setRevision(value => value + 1)}
+        extraSchedules={<GroupScheduleEditor groups={groups} ask={ask} showError={showError} />} />}
+      {section === 'usuarios' && usersPanel}
+      {section === 'monitoreo' && <SchoolMonitoring groups={groups} ask={ask} showError={showError} />}
+      {section === 'autorizaciones' && <AuthorizationModule schoolMode usuario={actor} grupos={schoolGroups}
+        searchStudent={adminClient.findStudent} createAuthorization={authorize} />}
+      {section === 'suspensiones' && <SuspensionsModule grupos={schoolGroups} schoolClient={adminClient} />}
+      <GeneralExitModal schoolMode open={exitOpen} onClose={() => setExitOpen(false)}
+        usuario={actor} loading={exitBusy} onConfirm={confirmExit} />
+    </AdminFrame>
   )
 }
 
-function CatalogForm({ title, onSubmit, disabled, groups }) {
-  return (
-    <form className="rounded-xl border border-[#dbe5ef] p-3" onSubmit={onSubmit}>
-      <fieldset disabled={disabled} className="space-y-2">
-        <legend className="mb-2 font-semibold text-cae-navy">{title}</legend>
-        <label className="form-label">Identificador<input className="form-input" name="id" required /></label>
-        <label className="form-label">Nombre<input className="form-input" name="nombre" required /></label>
-        {groups && <label className="form-label">Grupo del alumno
-          <select name="group" required className="form-input" defaultValue="">
-            <option value="">Selecciona un grupo</option>
-            {groups.map(([id, item]) => <option key={id} value={id}>{item.nombre ?? id}</option>)}
-          </select>
-        </label>}
-        <button type="submit" className="btn-primary">{title}</button>
-      </fieldset>
-    </form>
-  )
-}
-
-function Attendance({ studentId, studentName, ask, scope, showError }) {
-  const [state, setState] = useState({ loading: true, records: [], message: '' })
+function Attendance({ student, client, scope }) {
+  const [state, setState] = useState({ loading: true, alumno: null, message: '' })
   useEffect(() => {
     const controller = new AbortController()
     const cancel = () => controller.abort()
     scope.signal.addEventListener('abort', cancel, { once: true })
     if (scope.signal.aborted) cancel()
-
-    ask(`/alumnos/${pathSegment(studentId)}/registros`, { signal: controller.signal })
-      .then(data => {
-        if (!controller.signal.aborted) setState({ loading: false, records: entries(data), message: '' })
-      })
-      .catch(error => {
-        if (!controller.signal.aborted) setState({ loading: false, records: [], message: showError(error) })
-      })
+    client.studentDetail(student, controller.signal).then(alumno => {
+      if (!controller.signal.aborted) setState({ loading: false, alumno, message: '' })
+    }).catch(error => {
+      if (!controller.signal.aborted) setState({ loading: false, alumno: null, message: error.message })
+    })
     return () => {
       cancel()
       scope.signal.removeEventListener('abort', cancel)
     }
-  }, [studentId, ask, scope, showError])
-
-  return (
-    <section className="app-card space-y-3 p-5" aria-label="Asistencia del alumno">
-      <h2 className="section-title">Asistencia de {studentName ?? studentId}</h2>
-      {state.loading ? <p role="status">Cargando asistencia…</p>
-        : state.message ? <p role="alert">{state.message}</p>
-          : !state.records.length ? <p>No hay registros disponibles.</p>
-            : <ul className="divide-y divide-[#dbe5ef]">
-              {state.records.map(([id, record]) => (
-                <li key={id} className="py-2">
-                  <p>{record.fechaEscolar ?? 'Fecha sin registrar'} · {record.estado?.replaceAll('_', ' ') ?? 'Sin estado'}</p>
-                  <p className="text-sm text-cae-muted">Entrada {formatTime(record.fechaHoraEntrada)} · Salida {formatTime(record.fechaHoraSalida)}</p>
-                </li>
-              ))}
-            </ul>}
-    </section>
-  )
+  }, [client, student, scope])
+  if (state.loading) return <p role="status">Cargando asistencia.</p>
+  if (state.message) return <p role="alert">{state.message}</p>
+  return state.alumno && <TutorDashboard alumno={state.alumno} schoolView />
 }
-
-function formatTime(value) {
-  if (!value) return '—'
-  const timestamp = new Date(value)
-  return Number.isNaN(timestamp.valueOf()) ? '—' : timestamp.toLocaleString('es-MX')
-}
-

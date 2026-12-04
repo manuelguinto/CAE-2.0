@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class SchoolAccess {
-    enum Role { ADMINISTRADOR, PERSONAL, TUTOR, DISPOSITIVO }
+    enum Role { SUPERUSUARIO, ADMINISTRADOR, PERSONAL, TUTOR, DISPOSITIVO }
 
     record Scope(Role role, Set<String> groups, ZoneId zoneId) {}
 
@@ -51,11 +51,25 @@ public class SchoolAccess {
         }
         DocumentReference account = firestore.collection("cuentas").document(principal.actorId());
         return await(firestore.runTransaction(tx -> {
-            requireActive(tx.get(account).get());
+            var canonical = tx.get(systemUser(principal.actorId())).get();
+            if (canonical.exists()) {
+                requireActive(canonical);
+                String assigned = canonical.getString("escuelaId");
+                if (assigned == null || assigned.isBlank()) return List.of();
+                var school = firestore.collection("escuelas").document(SchoolPrincipal.documentId(assigned));
+                var membership = tx.get(school.collection("membresias").document(principal.actorId())).get();
+                var institution = tx.get(school).get();
+                if (!active(membership) || !active(institution)) return List.of();
+                String name = institution.get("nombre") instanceof String value ? value : assigned;
+                return List.of(new SchoolSummary(assigned, name));
+            }
+            var identity = tx.get(account).get();
+            requireActive(identity);
             var candidates = tx.get(account.collection("escuelas")).get().getDocuments();
             var schools = new ArrayList<SchoolSummary>();
             for (var candidate : candidates) {
-                if (Boolean.FALSE.equals(candidate.get("activo"))) {
+                if (Boolean.FALSE.equals(candidate.get("activo"))
+                        || (identity.get("escuelaId") instanceof String assigned && !assigned.equals(candidate.getId()))) {
                     continue;
                 }
                 String schoolId;
@@ -88,7 +102,11 @@ public class SchoolAccess {
         if (actor.kind() == SchoolPrincipal.Kind.DISPOSITIVO && !context.escuelaId().equals(actor.escuelaId())) {
             throw new SchoolAccessDeniedException();
         }
-        var schoolData = transaction.get(school).get();
+        var user = systemUser(actor.actorId());
+        var membership = school.collection("membresias").document(actor.actorId());
+        var humanDocuments = actor.kind() == SchoolPrincipal.Kind.DISPOSITIVO
+                ? List.<DocumentSnapshot>of() : transaction.getAll(school, user, membership).get();
+        var schoolData = humanDocuments.isEmpty() ? transaction.get(school).get() : humanDocuments.get(0);
         requireActive(schoolData);
         ZoneId zoneId = zoneId(schoolData);
         if (actor.kind() == SchoolPrincipal.Kind.DISPOSITIVO) {
@@ -104,17 +122,28 @@ public class SchoolAccess {
             return new Scope(Role.DISPOSITIVO, Set.of(), zoneId);
         }
 
-        requireActive(transaction.get(firestore.collection("cuentas").document(actor.actorId())).get());
-        var member = transaction.get(school.collection("membresias").document(actor.actorId())).get();
+        var canonical = humanDocuments.get(1);
+        var identity = canonical.exists() ? canonical
+                : transaction.get(firestore.collection("cuentas").document(actor.actorId())).get();
+        requireActive(identity);
+        Object assigned = identity.get("escuelaId");
+        if ((canonical.exists() || assigned != null) && !context.escuelaId().equals(assigned)) {
+            throw new SchoolAccessDeniedException();
+        }
+        var member = humanDocuments.get(2);
         requireActive(member);
-        var role = roleOf(member);
-        if (role == Role.ADMINISTRADOR) {
+        var role = canonical.exists()
+                ? (Boolean.TRUE.equals(canonical.get("EsSuperUsuario")) ? Role.SUPERUSUARIO : Role.ADMINISTRADOR)
+                : roleOf(member);
+        if (role == Role.ADMINISTRADOR || role == Role.SUPERUSUARIO) {
             if (context.permission() == SchoolPermission.REGISTRAR_ASISTENCIA
+                    || (role == Role.ADMINISTRADOR
+                        && context.permission() == SchoolPermission.GESTIONAR_MEMBRESIAS)
                     || ((context.permission() == SchoolPermission.IMPORTAR || context.permission() == SchoolPermission.EXPORTAR)
                         && !hasExplicitPermission(member, context.permission()))) {
                 throw new SchoolPermissionDeniedException();
             }
-            return new Scope(Role.ADMINISTRADOR, Set.of(), zoneId);
+            return new Scope(role, Set.of(), zoneId);
         }
         if (role == Role.PERSONAL && PERSONAL_PERMISSIONS.contains(context.permission())
                 && hasExplicitPermission(member, context.permission())) {
@@ -129,10 +158,15 @@ public class SchoolAccess {
         throw new SchoolPermissionDeniedException();
     }
 
+    private DocumentReference systemUser(String uid) {
+        return firestore.collection("CAEUsuariosSistema").document(uid);
+    }
+
     private static Role roleOf(DocumentSnapshot member) {
         Object value = member.get("rol");
         if (value instanceof String role) {
             return switch (role) {
+                case "SUPERUSUARIO" -> Role.SUPERUSUARIO;
                 case "ADMINISTRADOR", "SYSADMIN" -> Role.ADMINISTRADOR;
                 case "PERSONAL" -> Role.PERSONAL;
                 case "TUTOR" -> Role.TUTOR;

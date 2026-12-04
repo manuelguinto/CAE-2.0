@@ -38,6 +38,9 @@ public class SchoolAdministration {
         repository.transaction(scope, session -> {
             verificarScopeTotal(session);
             var anterior = session.get(MEMBRESIAS, uid);
+            if (anterior.filter(member -> "SUPERUSUARIO".equals(member.get("rol"))).isPresent()) {
+                throw new SchoolAccessDeniedException();
+            }
             if (anterior.isPresent() && administradorActivo(anterior.get())
                     && (!detalle.activo() || detalle.rol() != Rol.ADMINISTRADOR)) {
                 boolean otro = session.list(MEMBRESIAS).entrySet().stream()
@@ -180,5 +183,3 @@ public class SchoolAdministration {
         }
     }
 }
-
-

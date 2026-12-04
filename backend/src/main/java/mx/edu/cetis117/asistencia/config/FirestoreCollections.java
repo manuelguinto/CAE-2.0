@@ -10,6 +10,7 @@ public final class FirestoreCollections {
     public static final String SUSPENSIONES = "CAESuspensiones";
     public static final String SYSTEM_PARAMS = "CAESystemParams";
     public static final String USUARIOS_SISTEMA = "CAEUsuariosSistema";
+    public static final String PLATAFORMA_LOCAL_ID = "cae-plataforma-local-cloud";
 
     private FirestoreCollections() {
     }

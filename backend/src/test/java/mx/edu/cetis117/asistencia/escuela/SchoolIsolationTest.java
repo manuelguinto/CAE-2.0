@@ -54,7 +54,8 @@ class SchoolIsolationTest {
         firestore = FirestoreOptions.newBuilder().setProjectId("demo-cae2").setDatabaseId("(default)")
                 .setHost(HOST).setEmulatorHost(HOST).setCredentials(NoCredentials.getInstance()).build().getService();
         access = new SchoolAccess(firestore);
-        SchoolRepository repository = new SchoolRepository(firestore, access);
+        var codes = new mx.edu.cetis117.asistencia.escuela.rest.onboarding.SystemAccessCodes(firestore, "");
+        SchoolRepository repository = new SchoolRepository(firestore, access, codes);
         domain = new SchoolDomainService(repository);
         exchange = new SchoolDataExchange(repository);
         reports = new SchoolReports(repository);

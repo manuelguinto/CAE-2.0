@@ -6,6 +6,7 @@ import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.Query;
 import com.google.cloud.firestore.Transaction;
+import mx.edu.cetis117.asistencia.escuela.rest.onboarding.SystemAccessCodes;
 import org.springframework.stereotype.Repository;
 
 import java.time.ZoneId;
@@ -20,6 +21,8 @@ import java.util.Set;
 
 @Repository
 public class SchoolRepository {
+    private static final java.security.SecureRandom TUTOR_CODES = new java.security.SecureRandom();
+    public record ExitPolicy(boolean requiresAuthorization, long toleranceMinutes) {}
     @FunctionalInterface
     public interface Work<T> {
         T apply(Session session) throws Exception;
@@ -27,20 +30,30 @@ public class SchoolRepository {
 
     private final Firestore firestore;
     private final SchoolAccess access;
+    private final SystemAccessCodes codes;
 
-    public SchoolRepository(Firestore firestore, SchoolAccess access) {
+    public SchoolRepository(Firestore firestore, SchoolAccess access, SystemAccessCodes codes) {
         this.firestore = firestore;
         this.access = access;
+        this.codes = codes;
     }
 
     public <T> T transaction(SchoolContext context, Work<T> work) {
+        return transaction(context, work, com.google.cloud.firestore.TransactionOptions.create());
+    }
+
+    public <T> T readOnly(SchoolContext context, Work<T> work) {
+        return transaction(context, work, com.google.cloud.firestore.TransactionOptions.createReadOnlyOptionsBuilder().build());
+    }
+
+    private <T> T transaction(SchoolContext context, Work<T> work, com.google.cloud.firestore.TransactionOptions options) {
         if (context == null) {
             throw new SchoolAccessDeniedException();
         }
         return SchoolAccess.await(firestore.runTransaction(tx -> {
             DocumentReference school = access.school(context);
             SchoolAccess.Scope scope = access.revalidate(tx, school, context);
-            var session = new Session(tx, school, context, scope);
+            var session = new Session(tx, school, context, scope, codes);
             try {
                 T result = work.apply(session);
                 session.flush();
@@ -48,7 +61,7 @@ public class SchoolRepository {
             } finally {
                 session.open = false;
             }
-        }));
+        }, options));
     }
 
     public static final class Session {
@@ -59,21 +72,52 @@ public class SchoolRepository {
         private final DocumentReference school;
         private final SchoolContext context;
         private final SchoolAccess.Scope scope;
+        private final SystemAccessCodes codes;
         private final Map<DocumentReference, Mutation> pending = new LinkedHashMap<>();
         private boolean open = true;
 
-        private Session(Transaction tx, DocumentReference school, SchoolContext context, SchoolAccess.Scope scope) {
+        private Session(Transaction tx, DocumentReference school, SchoolContext context, SchoolAccess.Scope scope, SystemAccessCodes codes) {
             this.tx = tx;
             this.school = school;
             this.context = context;
             this.scope = scope;
+            this.codes = codes;
+        }
+
+        public String emitirCodigoTutor(String alumnoId) throws Exception {
+            checkOpen();
+            if (context.permission() != SchoolPermission.GESTIONAR_ALUMNOS) throw new SchoolAccessDeniedException();
+            for (int intento = 0; intento < 10; intento++) {
+                String codigo = String.format(java.util.Locale.ROOT, "%06d", TUTOR_CODES.nextInt(1_000_000));
+                var index = codes.availableTutorCode(tx, codigo);
+                if (index.isPresent()) {
+                    stage(index.get(), Action.CREATE, Map.of("escuelaId", school.getId(), "idAlumno", alumnoId));
+                    return codigo;
+                }
+            }
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "No se pudo asignar un código de tutor.");
         }
 
         public SchoolPrincipal.Kind actorKind() { return context.principal().kind(); }
         public ZoneId zoneId() { return scope.zoneId(); }
 
+        public ExitPolicy exitPolicy() {
+            checkOpen();
+            if (!Set.of(SchoolPermission.MONITOREAR, SchoolPermission.REGISTRAR_ASISTENCIA)
+                    .contains(context.permission())) {
+                throw new SchoolAccessDeniedException();
+            }
+            var parameters = read(document(SchoolCollection.CONFIGURACION, "operacion")).orElse(Map.of());
+            var raw = parameters.get("minutosToleranciaSalida");
+            long tolerance = (raw instanceof Number n && n.longValue() >= 0 && n.longValue() <= 1440)
+                    ? n.longValue() : 20;
+            return new ExitPolicy(!Boolean.FALSE.equals(parameters.get("requiereAutorizacionSalida")), tolerance);
+        }
+
         public boolean hasSchoolWideScope() {
-            return scope.role() == SchoolAccess.Role.ADMINISTRADOR;
+            return scope.role() == SchoolAccess.Role.ADMINISTRADOR
+                    || scope.role() == SchoolAccess.Role.SUPERUSUARIO;
         }
 
         public boolean hasGroup(String idGrupo) {
@@ -145,10 +189,21 @@ public class SchoolRepository {
             if (mutation == null || mutation.action() == Action.DELETE) {
                 throw new IllegalStateException("Falta el cambio de membresía de la transacción.");
             }
-            var account = school.getFirestore().collection("cuentas").document(SchoolPrincipal.documentId(uid));
-            var pointer = account.collection("escuelas").document(context.escuelaId());
+            var database = school.getFirestore();
+            var canonical = database.collection("CAEUsuariosSistema").document(SchoolPrincipal.documentId(uid));
+            var managed = read(canonical);
             boolean enabled = Boolean.TRUE.equals(mutation.data().get("activo"));
-            if (enabled && !read(account).filter(doc -> Boolean.TRUE.equals(doc.get("activo"))).isPresent()) {
+            if (managed.isPresent()) {
+                if (!context.escuelaId().equals(managed.get().get("escuelaId"))
+                        || (enabled && !Boolean.TRUE.equals(managed.get().get("activo")))) {
+                    throw new SchoolAccessDeniedException();
+                }
+                return;
+            }
+            var account = database.collection("cuentas").document(uid);
+            var pointer = account.collection("escuelas").document(context.escuelaId());
+            if (enabled && read(account).filter(doc -> Boolean.TRUE.equals(doc.get("activo"))
+                    && (doc.get("escuelaId") == null || context.escuelaId().equals(doc.get("escuelaId")))).isEmpty()) {
                 throw new SchoolAccessDeniedException();
             }
             boolean exists = read(pointer).isPresent();
@@ -169,6 +224,30 @@ public class SchoolRepository {
         public Map<String, Map<String, Object>> listHorarios(String grupoId) {
             CollectionReference horarios = horarios(grupoId, false);
             return search(horarios, horarios, (id, data) -> true);
+        }
+
+        public Map<String, Map<String, Object>> horariosSalida(Iterable<String> grupos, java.time.LocalDate fecha) {
+            checkOpen();
+            if (context.permission() != SchoolPermission.MONITOREAR) {
+                throw new SchoolAccessDeniedException();
+            }
+            var refs = new ArrayList<DocumentReference>();
+            var ids = java.util.List.of(fecha.toString(),
+                    fecha.getDayOfWeek().name().toLowerCase(java.util.Locale.ROOT), "base");
+            for (String grupo : grupos) {
+                if (!hasGroup(grupo)) throw new SchoolAccessDeniedException();
+                var collection = document(SchoolCollection.GRUPOS, grupo).collection("horarios");
+                ids.forEach(id -> refs.add(collection.document(id)));
+            }
+            var result = new LinkedHashMap<String, Map<String, Object>>();
+            if (!refs.isEmpty()) {
+                for (var snapshot : SchoolAccess.await(tx.getAll(refs.toArray(DocumentReference[]::new)))) {
+                    if (snapshot.exists()) {
+                        result.putIfAbsent(snapshot.getReference().getParent().getParent().getId(), copy(snapshot.getData()));
+                    }
+                }
+            }
+            return Collections.unmodifiableMap(result);
         }
 
         public void setHorario(String grupoId, String horarioId, Map<String, Object> data) {
@@ -272,6 +351,7 @@ public class SchoolRepository {
                     case ALUMNOS -> hasGroup(string(data, "idGrupo"));
                     case REGISTROS, SUSPENSIONES -> hasStudent(string(data, "idAlumno"));
                     case AUTORIZACIONES -> switch (String.valueOf(data.get("tipo"))) {
+                        case "GENERAL" -> context.permission() == SchoolPermission.MONITOREAR;
                         case "ALUMNO" -> hasStudent(string(data, "idAlumno"));
                         case "GRUPO" -> hasGroup(string(data, "idGrupo"));
                         default -> false;
@@ -554,4 +634,3 @@ public class SchoolRepository {
         }
     }
 }
-

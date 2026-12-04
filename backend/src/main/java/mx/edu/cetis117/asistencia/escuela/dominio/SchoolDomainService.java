@@ -47,6 +47,76 @@ public final class SchoolDomainService {
         return repository.transaction(context, school -> school.list(GRUPOS));
     }
 
+    public record Catalogo(Map<String, Map<String, Object>> grupos, Map<String, Map<String, Object>> alumnos) {}
+
+    public Catalogo catalogo(SchoolContext context) {
+        require(context, LEER);
+        return repository.readOnly(context, school ->
+                new Catalogo(school.list(GRUPOS), project(school.list(ALUMNOS), CAMPOS_ALUMNO)));
+    }
+
+    public List<EstadoSalidaGrupo> estadoSalidaGrupos(SchoolContext context, Instant now) {
+        require(context, MONITOREAR);
+        return repository.readOnly(context, school -> {
+            var date = now.atZone(school.zoneId()).toLocalDate();
+            var policy = school.exitPolicy();
+            Instant general = null;
+            Map<String, Instant> authorized = new java.util.HashMap<>();
+            for (var item : school.list(AUTORIZACIONES).values()) {
+                if (!Boolean.TRUE.equals(item.get("activo")) || item.get("idRegistro") != null
+                        || !"SALIDA".equals(item.getOrDefault("direccion", "SALIDA"))
+                        || item.get("inicio") == null || item.get("fin") == null) continue;
+                Instant start = SchoolAttendanceService.instant(item.get("inicio"));
+                Instant end = SchoolAttendanceService.instant(item.get("fin"));
+                if (now.isBefore(start) || !now.isBefore(end)) continue;
+                if ("GENERAL".equals(item.get("tipo")) && (general == null || start.isAfter(general))) {
+                    general = start;
+                } else if ("GRUPO".equals(item.get("tipo")) && item.get("idGrupo") instanceof String id) {
+                    authorized.merge(id, start, (a, b) -> a.isAfter(b) ? a : b);
+                }
+            }
+            var grupos = school.list(GRUPOS);
+            var horarios = general == null && policy.requiresAuthorization()
+                    ? school.horariosSalida(grupos.entrySet().stream()
+                        .filter(entry -> Boolean.TRUE.equals(entry.getValue().get("activo"))
+                                && !authorized.containsKey(entry.getKey()))
+                        .map(Map.Entry::getKey).toList(), date)
+                    : Map.<String, Map<String, Object>>of();
+            var result = new java.util.ArrayList<EstadoSalidaGrupo>();
+            for (var entry : grupos.entrySet()) {
+                String id = entry.getKey();
+                var group = entry.getValue();
+                if (!Boolean.TRUE.equals(group.get("activo"))) continue;
+                String status = "PENDIENTE";
+                LocalTime effective = null;
+                if (general != null) {
+                    status = "SALIDA_GENERAL";
+                    effective = general.atZone(school.zoneId()).toLocalTime();
+                } else if (authorized.containsKey(id)) {
+                    status = "SALIDA_POR_AUTORIZACION";
+                    effective = authorized.get(id).atZone(school.zoneId()).toLocalTime();
+                } else if (!policy.requiresAuthorization()) {
+                    status = "SALIDA_HABILITADA";
+                } else {
+                    var horario = horarios.getOrDefault(id, group);
+                    LocalTime scheduled = SchoolAttendanceService.localTime(horario.get("horaSalida"));
+                    if (SchoolAttendanceService.exitAllowedBySchedule(school, date, now, scheduled, policy)) {
+                        status = "SALIDA_POR_HORARIO";
+                        effective = scheduled;
+                    }
+                }
+                result.add(new EstadoSalidaGrupo(id, Objects.toString(group.get("nombre"), id), status,
+                        !"PENDIENTE".equals(status), effective == null ? null : effective.withSecond(0).withNano(0).toString()));
+            }
+            result.sort(java.util.Comparator.comparing(EstadoSalidaGrupo::nombre, String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(EstadoSalidaGrupo::idGrupo));
+            return List.copyOf(result);
+        });
+    }
+
+    public record EstadoSalidaGrupo(String idGrupo, String nombre, String estadoSalida,
+                                   boolean salidaHabilitada, String horaSalidaEfectiva) {}
+
     public Map<String, Map<String, Object>> listarHorarios(SchoolContext context, String grupoId) {
         require(context, LEER);
         return repository.transaction(context, school -> {
@@ -60,6 +130,36 @@ public final class SchoolDomainService {
         return repository.transaction(context, school -> {
             active(school, ALUMNOS, alumnoId);
             return project(school.findByStudent(REGISTROS, alumnoId), CAMPOS_REGISTRO);
+        });
+    }
+
+    public record DetalleAlumno(String grupoId, Map<String, String> tutor, String codigoAccesoTutor,
+            Map<String, Map<String, Object>> registros, Map<String, Map<String, Object>> horarios) {}
+
+    public DetalleAlumno detalleAlumno(SchoolContext context, String alumnoId) {
+        require(context, LEER);
+        return repository.readOnly(context, school -> {
+            if (!school.hasSchoolWideScope()) {
+                throw new SchoolAccessDeniedException();
+            }
+            var alumno = active(school, ALUMNOS, alumnoId);
+            var tutor = new LinkedHashMap<String, String>();
+            if (alumno.get("tutor") instanceof Map<?, ?> datos) {
+                for (String campo : List.of("nombre", "parentesco", "telefono", "telefonoAlternativo", "correo")) {
+                    if (datos.get(campo) instanceof String valor && !valor.isBlank()) {
+                        tutor.put(campo, valor);
+                    }
+                }
+            }
+            String grupoId = alumno.get("idGrupo") instanceof String id && !id.isBlank() ? id : null;
+            var horarios = grupoId != null && school.get(GRUPOS, grupoId)
+                    .filter(grupo -> Boolean.TRUE.equals(grupo.get("activo"))).isPresent()
+                    ? school.listHorarios(grupoId) : Map.<String, Map<String, Object>>of();
+            var registros = project(school.findByStudent(REGISTROS, alumnoId), CAMPOS_REGISTRO);
+            // The historical field contains the issued six-digit tutor code, despite its name.
+            String codigo = alumno.get("codigoTutorHash") instanceof String valor && valor.matches("[0-9]{6}")
+                    ? valor : null;
+            return new DetalleAlumno(grupoId, tutor, codigo, registros, horarios);
         });
     }
 
@@ -99,8 +199,15 @@ public final class SchoolDomainService {
     }
 
     public void guardarAlumno(SchoolContext context, String alumnoId, String nombre, String grupoId) {
+        guardarAlumno(context, alumnoId, nombre, grupoId, null);
+    }
+
+    public void guardarAlumno(SchoolContext context, String alumnoId, String nombre, String grupoId, TutorDatos tutor) {
         require(context, GESTIONAR_ALUMNOS);
         String nombreValidado = text(nombre, "nombre");
+        var fields = new LinkedHashMap<String, Object>(Map.of(
+                "idAlumno", alumnoId, "idGrupo", grupoId, "nombre", nombreValidado));
+        if (tutor != null) fields.put("tutor", tutor.fields());
         repository.transaction(context, school -> {
             active(school, GRUPOS, grupoId);
             if (!school.hasGroup(grupoId)) {
@@ -110,13 +217,31 @@ public final class SchoolDomainService {
             if (previous.isPresent() && !school.hasGroup((String) previous.get().get("idGrupo"))) {
                 throw unavailable();
             }
-            save(school, ALUMNOS, alumnoId, previous, Map.of(
-                    "idAlumno", alumnoId,
-                    "idGrupo", grupoId,
-                    "nombre", nombreValidado
-            ));
+            var datosAlumno = new LinkedHashMap<>(fields);
+            Object codigoAnterior = previous.map(alumno -> alumno.get("codigoTutorHash")).orElse(null);
+            if (tutor != null && !(codigoAnterior instanceof String codigo && !codigo.isBlank())) {
+                datosAlumno.put("codigoTutorHash", school.emitirCodigoTutor(alumnoId));
+            }
+            save(school, ALUMNOS, alumnoId, previous, datosAlumno);
             return null;
         });
+    }
+
+    public record TutorDatos(String nombre, String parentesco, String telefono,
+                             String telefonoAlternativo, String correo) {
+        private Map<String, String> fields() {
+            return Map.of(
+                    "nombre", tutorText(text(nombre, "el nombre del tutor"), 120),
+                    "parentesco", tutorText(text(parentesco, "el parentesco"), 80),
+                    "telefono", tutorText(text(telefono, "el teléfono"), 40),
+                    "telefonoAlternativo", tutorText(telefonoAlternativo, 40),
+                    "correo", tutorText(correo, 254));
+        }
+        private static String tutorText(String value, int maxLength) {
+            String normalized = value == null ? "" : value.strip();
+            if (normalized.length() > maxLength) throw new IllegalArgumentException("Un dato del tutor supera la longitud permitida.");
+            return normalized;
+        }
     }
 
     public void guardarHorario(SchoolContext context, String grupoId, String horarioId,
@@ -136,14 +261,27 @@ public final class SchoolDomainService {
         });
     }
 
+    public Map<String, Map<String, Object>> listarSuspensiones(SchoolContext context) {
+        require(context, GESTIONAR_SUSPENSIONES);
+        return repository.transaction(context, school -> school.list(SUSPENSIONES));
+    }
+
     public void guardarSuspension(SchoolContext context, String suspensionId, String alumnoId,
                                   Instant inicio, Instant fin, String motivo) {
+        guardarSuspension(context, suspensionId, alumnoId, inicio, fin, motivo, null);
+    }
+
+    public void guardarSuspension(SchoolContext context, String suspensionId, String alumnoId,
+                                  Instant inicio, Instant fin, String motivo, String severidad) {
         require(context, GESTIONAR_SUSPENSIONES);
         Instant from = Objects.requireNonNull(inicio);
         if (fin != null && !from.isBefore(fin)) {
             throw new IllegalArgumentException("El inicio de la suspensión debe preceder al fin.");
         }
         String reason = text(motivo, "motivo");
+        if (severidad != null && !java.util.Set.of("DISCIPLINARIA", "ACUMULADA", "CRÍTICA").contains(severidad)) {
+            throw new IllegalArgumentException("La severidad no es válida.");
+        }
         repository.transaction(context, school -> {
             active(school, ALUMNOS, alumnoId);
             Map<String, Object> data = new LinkedHashMap<>(Map.of(
@@ -153,6 +291,7 @@ public final class SchoolDomainService {
             if (fin != null) {
                 data.put("fechaFin", Date.from(fin));
             }
+            if (severidad != null) data.put("severidad", severidad);
             school.create(SUSPENSIONES, suspensionId, data);
             return null;
         });

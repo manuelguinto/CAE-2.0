@@ -35,7 +35,7 @@ function estadoInfo(estado) {
   return catalogo[estado] || [estado || '—', 'bg-slate-100 text-slate-700']
 }
 
-export default function SuspensionsModule({ codigo, grupos = [] }) {
+export default function SuspensionsModule({ codigo, grupos = [], schoolClient }) {
   const [suspensiones, setSuspensiones] = useState([])
   const [filtros, setFiltros] = useState({ idGrupo: '', nombre: '', iniciales: '', estado: '' })
   const [cargando, setCargando] = useState(true)
@@ -52,13 +52,14 @@ export default function SuspensionsModule({ codigo, grupos = [] }) {
   const [severidad, setSeveridad] = useState('DISCIPLINARIA')
   const [motivo, setMotivo] = useState('')
 
-  useEffect(() => { cargarSuspensiones() }, [])
+  useEffect(() => { cargarSuspensiones() }, [schoolClient])
 
   async function cargarSuspensiones(filtrosAplicados = filtros) {
     setCargando(true)
     setError('')
     try {
-      setSuspensiones(await listarSuspensiones(codigo, filtrosAplicados) || [])
+      setSuspensiones(await (schoolClient ? schoolClient.listSuspensions(filtrosAplicados)
+        : listarSuspensiones(codigo, filtrosAplicados)) || [])
     } catch (err) {
       setError(err.message)
     } finally {
@@ -74,7 +75,7 @@ export default function SuspensionsModule({ codigo, grupos = [] }) {
       const filtrosAlumno = tipoBusqueda === 'iniciales'
         ? { iniciales: busqueda.trim().toUpperCase() }
         : { nombre: busqueda.trim() }
-      const resultado = await consultarAlumnos(codigo, filtrosAlumno)
+      const resultado = await (schoolClient ? schoolClient.searchStudents(filtrosAlumno) : consultarAlumnos(codigo, filtrosAlumno))
       setAlumnosEncontrados(resultado || [])
       if (!resultado?.length) setError('No se encontró ningún alumno con esos datos.')
     } catch (err) {
@@ -92,13 +93,15 @@ export default function SuspensionsModule({ codigo, grupos = [] }) {
     setError('')
     setMensaje('')
     try {
-      await crearSuspension({
+      const payload = {
         idAlumno: alumnoSeleccionado.idAlumno,
         fechaInicioSuspencion: fechaInicio,
         fechaFinSuspencion: fechaFin,
         motivoSuspencion: motivo.trim(),
         severidad,
-      }, codigo)
+      }
+      if (schoolClient) await schoolClient.createSuspension(payload)
+      else await crearSuspension(payload, codigo)
       setMensaje(`Suspensión registrada para ${alumnoSeleccionado.nombreCompleto}.`)
       setFormularioAbierto(false)
       setAlumnoSeleccionado(null)
@@ -120,7 +123,8 @@ export default function SuspensionsModule({ codigo, grupos = [] }) {
     setError('')
     setMensaje('')
     try {
-      await cancelarSuspension(item.idSuspension, codigo)
+      if (schoolClient) await schoolClient.cancelSuspension(item.idSuspension)
+      else await cancelarSuspension(item.idSuspension, codigo)
       setMensaje(`La suspensión de ${item.nombreAlumno} se canceló.`)
       await cargarSuspensiones()
     } catch (err) {
@@ -248,7 +252,8 @@ export default function SuspensionsModule({ codigo, grupos = [] }) {
               <tbody className="divide-y divide-[#e3ebf3]">
                 {suspensiones.map((item) => {
                   const [etiquetaEstado, claseEstado] = estadoInfo(item.estado)
-                  const severidadItem = severidadInfo(item.severidad)
+                  const severidadItem = schoolClient && !item.severidad
+                    ? { label: 'Sin registrar', color: 'bg-slate-400' } : severidadInfo(item.severidad)
                   return (
                     <tr key={item.idSuspension} className="align-top">
                       <td className="whitespace-nowrap px-4 py-4 font-semibold">{fechaVisible(item.fechaInicioSuspencion)}{item.fechaFinSuspencion && <span className="block text-xs text-cae-muted">Fin: {fechaVisible(item.fechaFinSuspencion)}</span>}</td>
@@ -271,7 +276,8 @@ export default function SuspensionsModule({ codigo, grupos = [] }) {
           <div className="space-y-3 p-4 xl:hidden">
             {suspensiones.map((item) => {
               const [etiquetaEstado, claseEstado] = estadoInfo(item.estado)
-              const severidadItem = severidadInfo(item.severidad)
+              const severidadItem = schoolClient && !item.severidad
+                ? { label: 'Sin registrar', color: 'bg-slate-400' } : severidadInfo(item.severidad)
               return (
                 <article key={item.idSuspension} className="rounded-2xl border border-[#dbe5ef] bg-white p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">

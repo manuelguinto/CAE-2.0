@@ -21,6 +21,13 @@ import org.springframework.web.server.ResponseStatusException;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(basePackages = "mx.edu.cetis117.asistencia.escuela.rest")
 final class SchoolRestErrors {
+    @ExceptionHandler(mx.edu.cetis117.asistencia.escuela.rest.onboarding.OnboardingValidationException.class)
+    ResponseEntity<java.util.Map<String, String>> onboardingInput(
+            mx.edu.cetis117.asistencia.escuela.rest.onboarding.OnboardingValidationException exception) {
+        return ResponseEntity.badRequest().contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(java.util.Map.of("error", "campo_invalido", "mensaje", exception.getMessage()));
+    }
+
     private static final Logger LOG = LoggerFactory.getLogger(SchoolRestErrors.class);
 
     @ExceptionHandler(InvalidSchoolCredentialException.class)
@@ -63,8 +70,11 @@ final class SchoolRestErrors {
             case 400 -> badRequest();
             case 403 -> forbidden();
             case 404 -> notFound();
-            case 409 -> error(HttpStatus.CONFLICT, "conflicto");
+            case 409 -> error(HttpStatus.CONFLICT,
+                    "codigo_en_uso".equals(exception.getReason()) ? "codigo_en_uso" : "conflicto");
             case 422 -> error(HttpStatus.UNPROCESSABLE_ENTITY, "referencia_invalida");
+            case 429 -> error(HttpStatus.TOO_MANY_REQUESTS, "demasiados_intentos");
+            case 503 -> error(HttpStatus.SERVICE_UNAVAILABLE, "servicio_no_disponible");
             default -> failure(exception);
         };
     }

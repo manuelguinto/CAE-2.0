@@ -67,6 +67,13 @@ public final class SchoolDomainController {
         return domain.listarGrupos(humanContext(authorization, escuelaId, LEER));
     }
 
+    @GetMapping("/grupos/estado-salida")
+    public java.util.List<SchoolDomainService.EstadoSalidaGrupo> estadoSalidaGrupos(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId) {
+        return domain.estadoSalidaGrupos(humanContext(authorization, escuelaId, SchoolPermission.MONITOREAR), Instant.now());
+    }
+
     @PutMapping(value = "/grupos/{grupoId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void guardarGrupo(
@@ -93,6 +100,13 @@ public final class SchoolDomainController {
         SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_HORARIOS);
         HorarioBody body = body(request, HorarioBody.class, "entrada", "salida");
         domain.guardarHorario(context, grupoId, horarioId, body.entrada(), body.salida());
+    }
+
+    @GetMapping("/catalogo")
+    public SchoolDomainService.Catalogo catalogo(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId) {
+        return domain.catalogo(humanContext(authorization, escuelaId, LEER));
     }
 
     @GetMapping("/alumnos")
@@ -127,8 +141,28 @@ public final class SchoolDomainController {
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable String escuelaId, @PathVariable String alumnoId, @RequestBody JsonNode request) {
         SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_ALUMNOS);
-        AlumnoBody body = body(request, AlumnoBody.class, "nombre", "grupoId");
-        domain.guardarAlumno(context, alumnoId, body.nombre(), body.grupoId());
+        AlumnoBody input = body(request, AlumnoBody.class, java.util.Set.of("tutor"), "nombre", "grupoId");
+        var tutor = input.tutor() == null || input.tutor().isNull() ? null
+                : body(input.tutor(), SchoolDomainService.TutorDatos.class, "nombre", "parentesco", "telefono");
+        domain.guardarAlumno(context, alumnoId, input.nombre(), input.grupoId(), tutor);
+    }
+
+    @GetMapping("/alumnos/{alumnoId}/detalle")
+    public SchoolDomainService.DetalleAlumno detalleAlumno(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String alumnoId,
+            jakarta.servlet.http.HttpServletResponse response) {
+        long start = System.nanoTime();
+        var context = humanContext(authorization, escuelaId, LEER);
+        long authenticated = System.nanoTime();
+        var detalle = domain.detalleAlumno(context, alumnoId);
+        long loaded = System.nanoTime();
+        var body = new SchoolDomainService.DetalleAlumno(detalle.grupoId(), detalle.tutor(), detalle.codigoAccesoTutor(),
+                withIsoDates(detalle.registros()), detalle.horarios());
+        response.setHeader("Server-Timing", "session;dur=" + (authenticated - start) / 1_000_000
+                + ", firestore;dur=" + (loaded - authenticated) / 1_000_000
+                + ", preparation;dur=" + (System.nanoTime() - loaded) / 1_000_000);
+        return body;
     }
 
     @GetMapping("/alumnos/{alumnoId}/registros")
@@ -147,6 +181,13 @@ public final class SchoolDomainController {
         return withIsoDates(domain.listarSuspensionesAlumno(context, alumnoId));
     }
 
+    @GetMapping("/suspensiones")
+    public Map<String, Map<String, Object>> listarSuspensiones(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId) {
+        return withIsoDates(domain.listarSuspensiones(humanContext(authorization, escuelaId, GESTIONAR_SUSPENSIONES)));
+    }
+
     @PostMapping(value = "/suspensiones", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public void crearSuspension(
@@ -154,7 +195,7 @@ public final class SchoolDomainController {
             @PathVariable String escuelaId, @RequestBody JsonNode request) {
         SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_SUSPENSIONES);
         SuspensionBody body = body(request, SuspensionBody.class, "id", "alumnoId", "inicio", "motivo");
-        domain.guardarSuspension(context, body.id(), body.alumnoId(), body.inicio(), body.fin(), body.motivo());
+        domain.guardarSuspension(context, body.id(), body.alumnoId(), body.inicio(), body.fin(), body.motivo(), body.severidad());
     }
 
     @DeleteMapping("/suspensiones/{suspensionId}")
@@ -189,11 +230,19 @@ public final class SchoolDomainController {
     }
 
     private <T> T body(JsonNode request, Class<T> type, String... required) {
+        return body(request, type, java.util.Set.of(), required);
+    }
+
+    private <T> T body(JsonNode request, Class<T> type, java.util.Set<String> objectFields, String... required) {
         if (request == null || !request.isObject()) {
             throw malformed();
         }
-        for (JsonNode value : request) {
-            if (!value.isTextual() && !value.isNull()) {
+        var fields = request.fields();
+        while (fields.hasNext()) {
+            var field = fields.next();
+            JsonNode value = field.getValue();
+            if (!value.isTextual() && !value.isNull()
+                    && !(value.isObject() && objectFields.contains(field.getKey()))) {
                 throw malformed();
             }
         }
@@ -235,8 +284,8 @@ public final class SchoolDomainController {
     }
 
     private record GrupoBody(String nombre) {}
-    private record AlumnoBody(String nombre, String grupoId) {}
+    private record AlumnoBody(String nombre, String grupoId, JsonNode tutor) {}
     private record HorarioBody(LocalTime entrada, LocalTime salida) {}
-    private record SuspensionBody(String id, String alumnoId, Instant inicio, Instant fin, String motivo) {}
+    private record SuspensionBody(String id, String alumnoId, Instant inicio, Instant fin, String motivo, String severidad) {}
 }
 

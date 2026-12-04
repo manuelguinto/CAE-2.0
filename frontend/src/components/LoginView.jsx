@@ -10,7 +10,7 @@ export default function LoginView({
 
   function handleSubmit(event) {
     event.preventDefault()
-    const valor = codigo.trim()
+    const valor = codigo
 
     if (!valor) return
     onSubmit(valor)
@@ -113,7 +113,7 @@ export default function LoginView({
 
                 <button
                   type="submit"
-                  disabled={loading || !codigo.trim()}
+                  disabled={loading || !codigo}
                   className="btn-navy w-full gap-2 py-3.5 text-base shadow-lg shadow-cae-navy/15"
                 >
                   <SearchIcon />

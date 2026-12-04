@@ -6,6 +6,6 @@ public record CrearUsuarioSistemaRequest(
         @NotBlank String nombre,
         @NotBlank String rol,
         String tituloPuesto,
-        @NotBlank String codigoSeguridad
+        @jakarta.validation.constraints.NotEmpty String codigoSeguridad
 ) {
 }

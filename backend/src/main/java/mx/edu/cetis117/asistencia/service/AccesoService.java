@@ -19,7 +19,7 @@ public class AccesoService {
     }
 
     public AccesoResponse validar(String codigo) throws Exception {
-        if (codigo == null || codigo.isBlank()) {
+        if (codigo == null || codigo.isEmpty()) {
             return new AccesoResponse(false, null, "Codigo de seguridad requerido", null, null, null, null, null);
         }
 

@@ -17,13 +17,14 @@ const statusMessages = {
   403: 'Tu acceso en este plantel no permite esta operación.',
   404: 'La escuela o el recurso no está disponible.',
   409: 'Los datos cambiaron. Actualiza la vista e intenta de nuevo.',
+  429: 'Demasiados intentos. Espera unos minutos antes de volver a ingresar.',
 }
 
 export function schoolErrorMessage(error) {
   return statusMessages[error.status] ?? 'No se pudo completar la solicitud.'
 }
 
-export async function requestSchool(token, path, { signal, method = 'GET', body, csv = false } = {}) {
+export async function requestSchool(token, path, { signal, method = 'GET', body, csv = false, csvUpload = false, empty = false } = {}) {
   signal.throwIfAborted()
   const response = await fetch(PREFIX + path, {
     method,
@@ -33,11 +34,11 @@ export async function requestSchool(token, path, { signal, method = 'GET', body,
     cache: 'no-store',
     credentials: 'omit',
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       Accept: csv ? 'text/csv, application/json;q=0.5' : 'application/json',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(body ? { 'Content-Type': csvUpload ? 'text/csv' : 'application/json' } : {}),
     },
-    ...(body ? { body: JSON.stringify(body) } : {}),
+    ...(body ? { body: csvUpload ? body : JSON.stringify(body) } : {}),
   })
   signal.throwIfAborted()
   if (!response.ok) {
@@ -45,7 +46,7 @@ export async function requestSchool(token, path, { signal, method = 'GET', body,
     error.status = response.status
     throw error
   }
-  if (response.status === 204) return null
+  if (response.status === 204 || empty) return null
 
   const type = response.headers.get('Content-Type')?.toLowerCase()
   if (csv ? !type?.startsWith('text/csv') : !type?.startsWith('application/json')) {

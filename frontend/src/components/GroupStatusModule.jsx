@@ -23,6 +23,10 @@ function statusConfig(estado) {
     }
   }
 
+  if (estado === 'SALIDA_HABILITADA') {
+    return { label: 'Salida habilitada', classes: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' }
+  }
+
   return {
     label: 'Pendiente',
     classes: 'bg-amber-100 text-amber-800',
@@ -32,6 +36,9 @@ function statusConfig(estado) {
 
 export default function GroupStatusModule({
   grupos,
+  loading = false,
+  error = '',
+  showEmpty = false,
 }) {
   return (
     <section className="app-card overflow-hidden">
@@ -45,6 +52,9 @@ export default function GroupStatusModule({
         </p>
       </div>
 
+      {loading && <p className="px-5 py-4 text-sm text-cae-muted" role="status">Cargando estados de los grupos.</p>}
+      {error && <p className="px-5 py-4 text-sm text-cae-muted" role="alert">{error}</p>}
+      {showEmpty && !loading && !error && grupos.length === 0 && <p className="px-5 py-4 text-sm text-cae-muted">No hay grupos activos.</p>}
       <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
         {grupos.map((grupo) => {
           const status =

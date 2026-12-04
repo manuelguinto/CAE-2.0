@@ -3,7 +3,8 @@ package mx.edu.cetis117.asistencia.service;
 import mx.edu.cetis117.asistencia.config.FirestoreCollections;
 import com.google.cloud.Timestamp;
 import com.google.cloud.firestore.CollectionReference;
-import com.google.cloud.firestore.DocumentReference;
+import com.google.cloud.firestore.Transaction;
+import mx.edu.cetis117.asistencia.escuela.rest.onboarding.SystemAccessCodes;
 import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.QuerySnapshot;
@@ -24,13 +25,15 @@ public class AdministracionUsuarioSistemaService {
 
     private final Firestore firestore;
     private final UsuarioSistemaService autenticacion;
+    private final SystemAccessCodes codes;
 
     public AdministracionUsuarioSistemaService(
             Firestore firestore,
-            UsuarioSistemaService autenticacion
+            UsuarioSistemaService autenticacion, SystemAccessCodes codes
     ) {
         this.firestore = firestore;
         this.autenticacion = autenticacion;
+        this.codes = codes;
     }
 
     public List<UsuarioSistemaResponse> listar(String codigo)
@@ -55,24 +58,25 @@ public class AdministracionUsuarioSistemaService {
     ) throws Exception {
         autorizar(codigo);
 
-        String id = siguienteIdUsuario();
-        String codigoSeguridad = normalizarCodigo(request.codigoSeguridad());
-        asegurarIdDisponible(id, null);
-        asegurarCodigoDisponible(codigoSeguridad, null);
+        String codigoSeguridad = request.codigoSeguridad();
+        String hash = SystemAccessCodes.encode(codigoSeguridad);
 
         Map<String, Object> datos = new HashMap<>();
-        datos.put("idUsuario", id);
         datos.put("nombre", request.nombre().trim());
         datos.put("rol", request.rol().trim());
         datos.put("tituloPuesto", textoOpcional(request.tituloPuesto()));
-        // El acceso actual consulta el campo codigoHash directamente.
-        datos.put("codigoHash", codigoSeguridad);
+        datos.put("codigoHash", hash);
         datos.put("activo", true);
         datos.put("fechaCreacion", Timestamp.now());
 
-        DocumentReference referencia = coleccion().document();
-        referencia.set(datos).get();
-        return respuesta(datos);
+        return transact(tx -> {
+            String id = siguienteIdUsuario(tx);
+            var reference = coleccion().document();
+            codes.reserve(tx, codigoSeguridad, reference.getId());
+            datos.put("idUsuario", id);
+            tx.create(reference, datos);
+            return respuesta(datos);
+        });
     }
 
     public UsuarioSistemaResponse actualizar(
@@ -89,8 +93,7 @@ public class AdministracionUsuarioSistemaService {
         boolean activo = request.activo() == null
                 ? Boolean.TRUE.equals(existente.getBoolean("activo"))
                 : request.activo();
-        if (!activo && normalizarId(idUsuario).equals(
-                normalizarId(actor.getString("idUsuario")))) {
+        if (!activo && existente.getId().equals(actor.getId())) {
             throw new IllegalArgumentException(
                     "No puedes desactivar tu propio usuario mientras tienes la sesión activa"
             );
@@ -103,18 +106,19 @@ public class AdministracionUsuarioSistemaService {
         cambios.put("activo", activo);
         cambios.put("fechaActualizacion", Timestamp.now());
 
-        if (request.codigoSeguridad() != null
-                && !request.codigoSeguridad().isBlank()) {
-            String nuevoCodigo = normalizarCodigo(request.codigoSeguridad());
-            asegurarCodigoDisponible(nuevoCodigo, existente.getId());
-            cambios.put("codigoHash", nuevoCodigo);
-        }
-
-        existente.getReference().update(cambios).get();
-        Map<String, Object> actualizado = new HashMap<>(existente.getData());
-        actualizado.putAll(cambios);
-        actualizado.put("idUsuario", existente.getString("idUsuario"));
-        return respuesta(actualizado);
+        String nuevoCodigo = request.codigoSeguridad();
+        String hash = SystemAccessCodes.valid(nuevoCodigo) ? SystemAccessCodes.encode(nuevoCodigo) : null;
+        return transact(tx -> {
+            var current = tx.get(existente.getReference()).get();
+            if (hash != null) {
+                codes.reserve(tx, nuevoCodigo, current.getId());
+                cambios.put("codigoHash", hash);
+            }
+            tx.update(current.getReference(), cambios);
+            Map<String, Object> actualizado = new HashMap<>(current.getData());
+            actualizado.putAll(cambios);
+            return respuesta(actualizado);
+        });
     }
 
     public Map<String, Object> eliminar(
@@ -126,8 +130,7 @@ public class AdministracionUsuarioSistemaService {
         if (existente == null) {
             throw new IllegalArgumentException("Usuario de sistema no encontrado");
         }
-        if (normalizarId(idUsuario).equals(
-                normalizarId(actor.getString("idUsuario")))) {
+        if (existente.getId().equals(actor.getId())) {
             throw new IllegalArgumentException(
                     "No puedes eliminar tu propio usuario mientras tienes la sesión activa"
             );
@@ -146,12 +149,16 @@ public class AdministracionUsuarioSistemaService {
     }
 
     private DocumentSnapshot autorizar(String codigo) throws Exception {
-        if (codigo == null || codigo.isBlank()) {
+        if (!SystemAccessCodes.valid(codigo)) {
             throw new IllegalArgumentException("Código de sistema requerido");
         }
-        DocumentSnapshot usuario = autenticacion.buscarPorCodigo(codigo.trim());
+        DocumentSnapshot usuario = autenticacion.buscarPorCodigo(codigo);
         if (usuario == null) {
             throw new IllegalArgumentException("Código de usuario de sistema inválido");
+        }
+        if (!Boolean.TRUE.equals(usuario.get("EsSuperUsuario"))) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN);
         }
         return usuario;
     }
@@ -175,21 +182,9 @@ public class AdministracionUsuarioSistemaService {
         return encontrado;
     }
 
-    private void asegurarIdDisponible(String id, String documentoIgnorado)
-            throws Exception {
-        for (DocumentSnapshot documento : coleccion().get().get().getDocuments()) {
-            String idExistente = documento.getString("idUsuario");
-            if (idExistente != null
-                    && id.equals(normalizarId(idExistente))
-                    && !documento.getId().equals(documentoIgnorado)) {
-                throw new IllegalArgumentException("El ID de usuario ya está registrado");
-            }
-        }
-    }
-
-    private String siguienteIdUsuario() throws Exception {
+    private String siguienteIdUsuario(Transaction tx) throws Exception {
         long maximo = 0;
-        for (DocumentSnapshot documento : coleccion().get().get().getDocuments()) {
+        for (DocumentSnapshot documento : tx.get(coleccion()).get().getDocuments()) {
             maximo = Math.max(maximo, idNumerico(documento.getId()));
             maximo = Math.max(maximo, idNumerico(documento.getString("idUsuario")));
         }
@@ -210,27 +205,14 @@ public class AdministracionUsuarioSistemaService {
         }
     }
 
-    private void asegurarCodigoDisponible(
-            String codigo,
-            String documentoIgnorado
-    ) throws Exception {
-        for (DocumentSnapshot documento : coleccion().get().get().getDocuments()) {
-            if (codigo.equals(documento.getString("codigoHash"))
-                    && !documento.getId().equals(documentoIgnorado)) {
-                throw new IllegalArgumentException(
-                        "El código de seguridad ya pertenece a otro usuario"
-                );
+    private <T> T transact(Transaction.Function<T> operation) throws Exception {
+        try {
+            return firestore.runTransaction(operation).get();
+        } catch (java.util.concurrent.ExecutionException exception) {
+            for (Throwable cause = exception.getCause(); cause != null; cause = cause.getCause()) {
+                if (cause instanceof org.springframework.web.server.ResponseStatusException status) throw status;
             }
-        }
-        if (!firestore.collection(FirestoreCollections.ALUMNOS)
-                .whereEqualTo("codigoTutorHash", codigo)
-                .limit(1)
-                .get()
-                .get()
-                .isEmpty()) {
-            throw new IllegalArgumentException(
-                    "El código de seguridad ya está asignado a un tutor"
-            );
+            throw exception;
         }
     }
 
@@ -239,19 +221,12 @@ public class AdministracionUsuarioSistemaService {
     }
 
     private static String normalizarId(String valor) {
-        if (valor == null || !valor.trim().matches("[A-Za-z0-9._-]{1,30}")) {
+        if (valor == null || !valor.trim().matches("[A-Za-z0-9._-]{1,64}")) {
             throw new IllegalArgumentException(
-                    "El ID de usuario debe tener de 1 a 30 caracteres: letras, números, punto, guion o guion bajo"
+                    "El ID de usuario debe tener de 1 a 64 caracteres: letras, números, punto, guion o guion bajo"
             );
         }
         return valor.trim().toUpperCase(Locale.ROOT);
-    }
-
-    private static String normalizarCodigo(String valor) {
-        if (valor == null || valor.isBlank()) {
-            throw new IllegalArgumentException("El código de seguridad es obligatorio");
-        }
-        return valor.trim();
     }
 
     private static String textoOpcional(String valor) {

@@ -35,7 +35,7 @@ function fechaCorta(fecha) {
   return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : fecha
 }
 
-export default function MonitoringModule({ codigo, grupos = [] }) {
+export default function MonitoringModule({ codigo, grupos = [], schoolClient }) {
   const [seccion, setSeccion] = useState('resumen')
   const [fecha, setFecha] = useState(fechaHoy)
   const [filtros, setFiltros] = useState({ idGrupo: '', nombre: '', iniciales: '' })
@@ -50,7 +50,10 @@ export default function MonitoringModule({ codigo, grupos = [] }) {
     let vigente = true
     setCargando(true)
     setError('')
-    const consulta = seccion === 'resumen'
+    const consulta = schoolClient
+      ? schoolClient.read(seccion, seccion === 'suspensiones' ? fechaHoy() : fecha, aplicados)
+        .then(resultado => ({ tipo: seccion === 'resumen' ? 'resumen' : 'filas', resultado }))
+      : seccion === 'resumen'
       ? consultarResumenMonitoreo(fecha, codigo).then(resultado => ({ tipo: 'resumen', resultado }))
       : seccion === 'faltas'
         ? consultarFaltasMonitoreo(fecha, aplicados, codigo).then(resultado => ({ tipo: 'filas', resultado }))
@@ -68,7 +71,7 @@ export default function MonitoringModule({ codigo, grupos = [] }) {
       if (vigente) setError(err.message || 'No se pudo cargar la información de monitoreo.')
     }).finally(() => vigente && setCargando(false))
     return () => { vigente = false }
-  }, [seccion, fecha, aplicados, codigo])
+  }, [seccion, fecha, aplicados, codigo, schoolClient])
 
   function aplicarFiltros(event) {
     event.preventDefault()
@@ -82,11 +85,11 @@ export default function MonitoringModule({ codigo, grupos = [] }) {
       const filtrosExportacion = tipo === 'RESUMEN' ? {} : tipo === 'FALTAS_GRUPO'
         ? { idGrupo: aplicados.idGrupo }
         : aplicados
-      const blob = await exportarMonitoreo(tipo, fecha, filtrosExportacion, codigo)
+      const blob = await (schoolClient ? schoolClient.exportSummary(fecha) : exportarMonitoreo(tipo, fecha, filtrosExportacion, codigo))
       const url = URL.createObjectURL(blob)
       const enlace = document.createElement('a')
       enlace.href = url
-      enlace.download = `monitoreo-${tipo.toLowerCase()}-${fecha}.xls`
+      enlace.download = `monitoreo-${tipo.toLowerCase()}-${fecha}.${schoolClient ? 'csv' : 'xls'}`
       document.body.appendChild(enlace)
       enlace.click()
       enlace.remove()
@@ -124,10 +127,10 @@ export default function MonitoringModule({ codigo, grupos = [] }) {
             {seccion !== 'suspensiones' && <label className="text-sm font-semibold text-slate-800">Fecha
               <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} className="mt-1 block rounded-xl border border-[#cfdeed] bg-white px-3 py-2" />
             </label>}
-            <button type="button" onClick={() => exportar(tipoExportacion)} disabled={exportando || cargando} className="btn-export gap-2">
+            {(!schoolClient || seccion === 'resumen') && <button type="button" onClick={() => exportar(tipoExportacion)} disabled={exportando || cargando} className="btn-export gap-2">
               <ExcelIcon className="h-5 w-5 shrink-0" />
-              {exportando ? 'Preparando XLS…' : 'Exportar a XLS'}
-            </button>
+              {exportando ? 'Preparando archivo…' : schoolClient ? 'Exportar a CSV' : 'Exportar a XLS'}
+            </button>}
           </div>
         </div>
 

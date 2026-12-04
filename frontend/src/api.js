@@ -1,4 +1,4 @@
-const API_BASE_URL = 'https://cae-2-0-services-194294061937.us-central1.run.app'
+const API_BASE_URL = ''
 
 async function request(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -33,13 +33,13 @@ async function request(path, options = {}) {
   return data
 }
 
-export function validarAcceso(codigo) {
-  return request(
-    `/api/acceso/validar?codigo=${encodeURIComponent(codigo)}`,
-  )
+export function validarAcceso(codigo, signal) {
+  return request('/api/acceso/validar', {
+    method: 'POST', body: JSON.stringify({ codigo }), signal, cache: 'no-store',
+  })
 }
 
-export function consultarAlumnos(codigo, filtros = {}) {
+export function consultarAlumnos(codigo, filtros = {}, signal) {
   const params = new URLSearchParams({ codigo })
 
   Object.entries(filtros).forEach(([key, value]) => {
@@ -48,7 +48,7 @@ export function consultarAlumnos(codigo, filtros = {}) {
     }
   })
 
-  return request(`/api/alumnos/consulta?${params.toString()}`)
+  return request(`/api/alumnos/consulta?${params.toString()}`, { signal })
 }
 
 export function obtenerGrupos(codigo) {

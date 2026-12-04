@@ -1,0 +1,8 @@
+﻿# CAE-037 · Acceso de padres por código escolar
+
+Codex directo. La validación anterior buscaba tutores en CAEAlumnos. El nuevo flujo escolar mantiene el código de seis dígitos visible solo en la ficha administrativa autorizada y usa la reserva HMAC para localizar un alumno en una sola escuela. Verifica el código vigente, alumno y plantel activos. Entrega al portal el resumen, horarios y bitácora del alumno, sin devolver el código ni credenciales administrativas. El portal histórico permanece disponible para registros históricos. Solicitudes al portal escolar se limitan por origen de red observado por el servidor. Una colisión con un código histórico se rechaza.
+
+Los códigos emitidos por el alta escolar de CAE-036 ya tienen reserva. Un valor anotado manualmente en Firestore sin reserva requiere regularización por un flujo autorizado antes de usar este acceso. No se modificaron documentos ni servicios desplegados en Cloud.
+
+Validación prevista: alta, consulta escolar, dos planteles con igual identificador de alumno, código inválido, alumno desactivado, exclusión del código y compilación de React. Control de versiones: rama cae-multiinstitucion exclusivamente.
+Resultado: Vite compiló y las dos pruebas REST terminaron sin fallos. Se verificó que un tutor obtiene solo el alumno y los registros del plantel correcto, que un selector de escuela externo es rechazado, que el acceso de un alumno desactivado se bloquea y que el código no sale en la respuesta del portal. La rama incluye el código multiinstitución local pendiente de versionar, necesario para compilar este flujo; se excluyeron imágenes y artefactos locales.

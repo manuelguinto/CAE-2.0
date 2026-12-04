@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { guardarCatalogo, importarCatalogo, exportarAlumnos, exportarGrupos, guardarHorarioGrupo, obtenerHorariosGrupo } from '../api'
 import { ExcelIcon } from './Icons'
 
@@ -42,7 +42,7 @@ function Campo({ label, name, value, onChange, type = 'text', required = true, .
   </label>
 }
 
-export default function CatalogRegistration({ codigo, grupos, onSaved }) {
+export default function CatalogRegistration({ codigo, grupos, onSaved, schoolClient, extraSchedules }) {
   const [vista, setVista] = useState(null)
   const [grupo, setGrupo] = useState(grupoInicial)
   const [mostrarHorarios, setMostrarHorarios] = useState(false)
@@ -60,6 +60,8 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
   const [descargando, setDescargando] = useState('')
   const [errorExportacion, setErrorExportacion] = useState('')
   const [mensajeExportacion, setMensajeExportacion] = useState('')
+  const [scheduleReady, setScheduleReady] = useState(false)
+  const pendingId = useRef(null)
 
   useEffect(() => {
     if (vista !== 'horarios') return
@@ -67,13 +69,16 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
     setHorariosEditor(predeterminados)
     if (!grupoHorario) return
     let vigente = true
-    Promise.all(['ENTRADA', 'SALIDA'].map(tipo => obtenerHorariosGrupo(grupoHorario, codigo, tipo)))
+    const load = schoolClient ? schoolClient.loadSchedules(grupoHorario)
+      : Promise.all(['ENTRADA', 'SALIDA'].map(tipo => obtenerHorariosGrupo(grupoHorario, codigo, tipo)))
+    load
       .then(([entrada, salida]) => {
         if (!vigente) return
         setHorariosEditor({
           ENTRADA: Object.fromEntries(diasSemana.map(([dia]) => [dia, entrada.configurado ? (entrada[dia] || '') : predeterminados.ENTRADA[dia]])),
           SALIDA: Object.fromEntries(diasSemana.map(([dia]) => [dia, salida.configurado ? (salida[dia] || '') : predeterminados.SALIDA[dia]])),
         })
+        setScheduleReady(true)
       }).catch(err => {
       if (vigente) {
         setHorariosEditor(predeterminados)
@@ -81,13 +86,14 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
       }
     })
     return () => { vigente = false }
-  }, [vista, grupoHorario, codigo])
+  }, [vista, grupoHorario, codigo, schoolClient])
 
   async function descargarCsv(tipo) {
     setDescargando(tipo); setErrorExportacion(''); setMensajeExportacion('')
     try {
-      const archivo = await (tipo === 'grupos' ? exportarGrupos(codigo) : exportarAlumnos(codigo))
-      const nombre = tipo === 'grupos' ? 'grupos_horarios_CETis117.csv' : 'alumnos_CETis117.csv'
+      const archivo = await (schoolClient ? schoolClient.download(tipo)
+        : tipo === 'grupos' ? exportarGrupos(codigo) : exportarAlumnos(codigo))
+      const nombre = schoolClient ? `${tipo}.csv` : tipo === 'grupos' ? 'grupos_horarios_CETis117.csv' : 'alumnos_CETis117.csv'
       const url = URL.createObjectURL(archivo)
       const enlace = document.createElement('a')
       enlace.href = url
@@ -95,7 +101,8 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
       document.body.appendChild(enlace)
       try {
         enlace.click()
-        setMensajeExportacion(`Descarga iniciada: ${nombre}. ${tipo === 'grupos' ? 'Incluye grupos y sus horarios semanales.' : 'Incluye todos los alumnos, activos e inactivos.'}`)
+        setMensajeExportacion(schoolClient ? `Descarga iniciada: ${nombre}.`
+          : `Descarga iniciada: ${nombre}. ${tipo === 'grupos' ? 'Incluye grupos y sus horarios semanales.' : 'Incluye todos los alumnos, activos e inactivos.'}`)
       } finally {
         enlace.remove()
         // Dar tiempo al navegador para comenzar la descarga antes de liberar el blob.
@@ -107,8 +114,10 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
   }
 
   function cambiarVista(valor) {
+    pendingId.current = null
     if (valor === 'horarios' && vista !== 'horarios') {
       setHorariosEditor(horariosIniciales())
+      setScheduleReady(false)
     }
     if (valor === 'grupos' && vista !== 'grupos') {
       setHorarios(horariosIniciales())
@@ -126,10 +135,11 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
       if (vista === 'masiva') {
         if (!archivo) throw new Error('Selecciona un archivo CSV.')
         if (archivo.size > 10 * 1024 * 1024) throw new Error('El archivo no debe superar 10 MB.')
-        response = await importarCatalogo(tipo, archivo, codigo)
+        response = await (schoolClient ? schoolClient.importCsv(tipo, archivo) : importarCatalogo(tipo, archivo, codigo))
       } else if (vista === 'horarios') {
         if (!grupoHorario) throw new Error('Selecciona un grupo.')
-        response = await guardarHorarioGrupo(grupoHorario, {
+        if (schoolClient && !scheduleReady) throw new Error('Espera a que se cargue el horario del grupo.')
+        response = schoolClient ? await schoolClient.saveSchedules(grupoHorario, horariosEditor) : await guardarHorarioGrupo(grupoHorario, {
           horarios: ['ENTRADA', 'SALIDA'].map(tipo => ({ tipoHorario: tipo, ...horariosEditor[tipo], activo: true })),
         }, codigo)
       } else {
@@ -144,7 +154,11 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
             telefono: alumno.tutorTelefono.trim(), telefonoAlternativo: alumno.tutorTelefonoAlternativo.trim(),
             correo: alumno.tutorCorreo.trim() },
         }
-        response = await guardarCatalogo(vista, datos, codigo)
+        if (schoolClient) {
+          pendingId.current ??= (vista === 'grupos' ? 'grupo-' : 'alumno-') + crypto.randomUUID()
+          response = await schoolClient.save(vista, pendingId.current, datos)
+          pendingId.current = null
+        } else response = await guardarCatalogo(vista, datos, codigo)
       }
       setResultado(response)
       if (vista === 'grupos') { setGrupo(grupoInicial); setMostrarHorarios(false); setHorarios(horariosIniciales()) }
@@ -162,7 +176,7 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
       <div><h2 id="altas-titulo" className="text-xl font-black text-cae-navy">Altas de grupos y alumnos</h2>
         <p className="mt-1 text-sm text-cae-muted">Registra un grupo, un alumno o carga un archivo CSV.</p></div>
         <div className="flex flex-wrap gap-2 md:justify-end">
-          <a href="/plantillas/CAE2-Carga-Masiva.xlsm" download className="btn-export gap-2">
+          <a href={schoolClient ? import.meta.env.BASE_URL + 'plantillas/CAE2-Carga-Masiva-V2.xlsm' : '/plantillas/CAE2-Carga-Masiva.xlsm'} download className="btn-export gap-2">
             <ExcelIcon className="h-5 w-5 shrink-0" />
             Descargar plantilla Excel (.xlsm)
           </a>
@@ -174,7 +188,7 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
           <button type="button" className="btn-export"
             disabled={Boolean(descargando) || ocupado} onClick={() => descargarCsv('grupos')} aria-busy={descargando === 'grupos'}>
             <ExcelIcon className="mr-2 h-5 w-5 shrink-0" />
-            {descargando === 'grupos' ? 'Descargando…' : 'Exportar grupos y horarios CSV'}
+            {descargando === 'grupos' ? 'Descargando…' : schoolClient ? 'Exportar grupos CSV' : 'Exportar grupos y horarios CSV'}
           </button>
         </div>
       </div>
@@ -192,7 +206,7 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
         {vista === 'grupos' && <>
           <div className="grid gap-4 sm:grid-cols-3">
             <Campo label="Nombre del grupo" name="nombre" placeholder="Ej. 1° A" value={grupo.nombre} onChange={cambiarGrupo} />
-            <Campo label="Hora de entrada predeterminada" name="horaEntrada" type="time" required={false} value={grupo.horaEntrada} onChange={cambiarGrupo} />
+            <Campo label="Hora de entrada predeterminada" name="horaEntrada" type="time" required={Boolean(schoolClient)} value={grupo.horaEntrada} onChange={cambiarGrupo} />
             <Campo label="Hora de salida" name="horaSalida" type="time" value={grupo.horaSalida} onChange={cambiarGrupo} />
           </div>
           <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -210,7 +224,7 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
         </>}
         {vista === 'horarios' && <>
           <div className="mb-5 max-w-xl">
-            <label className="block text-sm font-semibold">Grupo *<select required value={grupoHorario} onChange={e => setGrupoHorario(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5">
+            <label className="block text-sm font-semibold">Grupo *<select required value={grupoHorario} onChange={e => { setScheduleReady(false); setGrupoHorario(e.target.value) }} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5">
               <option value="">Selecciona un grupo</option>{grupos.map(g => <option key={g.idGrupo} value={g.idGrupo}>{g.nombre}</option>)}
             </select></label>
           </div>
@@ -219,8 +233,10 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
               <h3 className="font-bold text-cae-navy">Horarios de la semana</h3>
               <p className="mt-1 text-sm text-cae-muted">Captura la entrada y la salida de cada día en la misma fila.</p>
             </div>
-            <HorarioSemanal entradas={horariosEditor.ENTRADA} salidas={horariosEditor.SALIDA}
-              onChange={(tipoHorario, dia, hora) => setHorariosEditor(actual => ({ ...actual, [tipoHorario]: { ...actual[tipoHorario], [dia]: hora } }))} />
+            <fieldset disabled={Boolean(schoolClient) && !scheduleReady}>
+              <HorarioSemanal entradas={horariosEditor.ENTRADA} salidas={horariosEditor.SALIDA}
+                onChange={(tipoHorario, dia, hora) => setHorariosEditor(actual => ({ ...actual, [tipoHorario]: { ...actual[tipoHorario], [dia]: hora } }))} />
+            </fieldset>
           </div>
         </>}
         {vista === 'alumnos' && <>
@@ -235,14 +251,15 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
             </select></label>
           </div>
           {!grupos.length && <p className="mt-3 text-sm text-amber-800">Primero registra un grupo para poder asignarlo al alumno.</p>}
-          <h3 className="mb-4 mt-6 font-bold text-cae-navy">Datos del tutor</h3>
+          <fieldset className="mt-6">
+          <legend className="mb-4 font-bold text-cae-navy">Datos del tutor</legend>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Campo label="Nombre del tutor" name="tutorNombre" value={alumno.tutorNombre} onChange={cambiarAlumno} />
             <Campo label="Parentesco" name="tutorParentesco" placeholder="Ej. Madre, padre o tutor" value={alumno.tutorParentesco} onChange={cambiarAlumno} />
             <Campo label="Teléfono" name="tutorTelefono" type="tel" value={alumno.tutorTelefono} onChange={cambiarAlumno} />
             <Campo label="Teléfono alternativo" name="tutorTelefonoAlternativo" type="tel" required={false} value={alumno.tutorTelefonoAlternativo} onChange={cambiarAlumno} />
             <Campo label="Correo" name="tutorCorreo" type="email" required={false} value={alumno.tutorCorreo} onChange={cambiarAlumno} />
-          </div>
+          </div></fieldset>
         </>}
         {vista === 'masiva' && <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-semibold">Tipo de carga *<select value={tipo} onChange={e => { setTipo(e.target.value); setResultado(null); setError(''); setDetalles([]) }}
@@ -250,13 +267,17 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
             <option value="grupos">Registrar grupos</option><option value="alumnos">Registrar alumnos</option>
           </select></label>
           <label className="block text-sm font-semibold">Archivo CSV *<input type="file" required accept=".csv,text/csv" onChange={e => setArchivo(e.target.files?.[0] || null)} className="mt-2 block w-full rounded-xl border border-slate-300 p-2" /></label>
-          <p className="text-sm text-cae-muted sm:col-span-2">Carga primero los grupos. Usa CSV UTF-8 separado por comas, hasta 10 MB. Si hay errores de validación, no se guarda ningún registro. Los IDs existentes se actualizan. El CSV de grupos admite horario.lunes, horario.martes, horario.miercoles, horario.jueves, horario.viernes y horario.activo; los horarios son opcionales.</p>
+          <p className="text-sm text-cae-muted sm:col-span-2">Carga primero los grupos. Usa CSV UTF-8 separado por comas, hasta 10 MB. Si hay errores de validación, no se guarda ningún registro. Los IDs existentes se actualizan. {!schoolClient && 'El CSV de grupos admite horario.lunes, horario.martes, horario.miercoles, horario.jueves, horario.viernes y horario.activo; los horarios son opcionales.'}</p>
         </div>}
-        <button type="submit" className="btn-primary mt-5" disabled={ocupado || (vista === 'alumnos' && !grupos.length)}>
+        <button type="submit" className="btn-primary mt-5" disabled={ocupado || (vista === 'alumnos' && !grupos.length) || (schoolClient && vista === 'horarios' && !scheduleReady)}>
           {ocupado ? 'Guardando…' : vista === 'masiva' ? 'Validar e importar CSV' : vista === 'grupos' ? 'Guardar grupo' : vista === 'horarios' ? 'Guardar horarios' : 'Guardar alumno'}
         </button>
       </fieldset>
     </form>}
+    {vista === 'horarios' && extraSchedules && <details className="mt-5">
+      <summary className="cursor-pointer font-semibold">Horarios por identificador</summary>
+      <div className="mt-3">{extraSchedules}</div>
+    </details>}
     {error && <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
       <p className="font-bold">{error}</p>
       {detalles.length > 0 && <div className="mt-3 max-h-72 overflow-auto"><table className="w-full text-left"><thead><tr><th className="p-2">Fila</th><th className="p-2">Campo</th><th className="p-2">Error</th></tr></thead>
@@ -266,7 +287,9 @@ export default function CatalogRegistration({ codigo, grupos, onSaved }) {
       <p className="font-bold">Datos guardados correctamente</p>
       {resultado.idGrupo && <p>ID del grupo asignado: <strong>{resultado.idGrupo}</strong></p>}
       {resultado.idAlumno && <p>ID del alumno y de su huella: <strong>{resultado.idAlumno}</strong></p>}
-      <p>Insertados: {resultado.insertados} · Actualizados: {resultado.actualizados} · Rechazados: {resultado.rechazados}</p>
+      {resultado.filasProcesadas != null
+        ? <p>Filas procesadas: {resultado.filasProcesadas}</p>
+        : resultado.insertados != null && <p>Insertados: {resultado.insertados} · Actualizados: {resultado.actualizados} · Rechazados: {resultado.rechazados}</p>}
       {resultado.codigoTutorHash && <p className="mt-2">Código de acceso del tutor: <strong className="font-mono text-lg">{resultado.codigoTutorHash}</strong>. Compártelo únicamente con el tutor.</p>}
       {aviso && <p className="mt-2">{aviso}</p>}
     </div>}

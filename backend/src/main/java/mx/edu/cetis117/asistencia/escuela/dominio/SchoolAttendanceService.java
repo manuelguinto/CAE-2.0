@@ -160,19 +160,19 @@ final class SchoolAttendanceService {
 
     private static boolean requiresExitAuthorization(SchoolRepository.Session school, String grupoId,
                                                       LocalDate date, Instant at) {
-        Map<String, Object> parameters = school.get(CONFIGURACION, "operacion").orElse(Map.of());
-        if (Boolean.FALSE.equals(parameters.get("requiereAutorizacionSalida"))) {
-            return false;
-        }
-        Object raw = parameters.get("minutosToleranciaSalida");
-        long tolerance = (raw instanceof Number n && n.longValue() >= 0 && n.longValue() <= 1440)
-                ? n.longValue() : 20;
+        var policy = school.exitPolicy();
+        if (!policy.requiresAuthorization()) return false;
         LocalTime scheduled = horario(school, grupoId, date, "horaSalida");
-        return scheduled == null || at.isBefore(date.atTime(scheduled).atZone(school.zoneId())
-                .toInstant().minusSeconds(tolerance * 60));
+        return !exitAllowedBySchedule(school, date, at, scheduled, policy);
     }
 
-    private static LocalTime horario(SchoolRepository.Session school, String grupoId,
+    static boolean exitAllowedBySchedule(SchoolRepository.Session school, LocalDate date, Instant at,
+                                         LocalTime scheduled, SchoolRepository.ExitPolicy policy) {
+        return scheduled != null && !at.isBefore(date.atTime(scheduled).atZone(school.zoneId())
+                .toInstant().minusSeconds(policy.toleranceMinutes() * 60));
+    }
+
+    static LocalTime horario(SchoolRepository.Session school, String grupoId,
                                       LocalDate date, String campo) {
         var schedule = school.getHorario(grupoId, date.toString())
                 .or(() -> school.getHorario(grupoId, date.getDayOfWeek().name().toLowerCase(Locale.ROOT)))
@@ -183,7 +183,7 @@ final class SchoolAttendanceService {
         return localTime(existing(school, GRUPOS, grupoId).get(campo.equals("horaEntrada") ? "horarioEntrada" : campo));
     }
 
-    private static LocalTime localTime(Object value) {
+    static LocalTime localTime(Object value) {
         return value instanceof String text && !text.isBlank() ? LocalTime.parse(text) : null;
     }
 

@@ -5,6 +5,9 @@ import {
 } from './api'
 import Header from './components/Header'
 import SchoolPortal from './escuelas/SchoolPortal'
+import AccountWorkspace from './escuelas/AccountWorkspace'
+import { requestSchool, schoolErrorMessage } from './escuelas/api'
+import { toStudentDashboard } from './escuelas/administrationClient'
 import LoginView from './components/LoginView'
 import TutorDashboard from './components/TutorDashboard'
 import AdminDashboard from './components/AdminDashboard'
@@ -29,7 +32,44 @@ function DemoApp() {
     setError('')
 
     try {
-      const acceso = await validarAcceso(codigo)
+      const signal = AbortSignal.timeout(45_000)
+      if (/^[0-9]{6}$/.test(codigo)) {
+        const portal = await requestSchool(null, '/sesiones/tutor', {
+          method: 'POST', body: { codigo }, signal,
+        }).catch(error => {
+          if (error.status !== 401) throw error
+          return null
+        })
+        if (portal) {
+          const { idAlumno, nombreCompleto, idGrupo, nombreTutor, ...detail } = portal
+          const tutor = nombreTutor ? { nombre: nombreTutor } : undefined
+          setAlumnoTutor(toStudentDashboard({ idAlumno, nombreCompleto, activo: true },
+            { ...detail, grupoId: idGrupo, tutor }))
+          setSession({ tipoAcceso: 'TUTOR' })
+          return
+        }
+      }
+      const canonical = await requestSchool(null, '/sesiones/codigo', {
+        method: 'POST', body: { codigo }, signal,
+      }).catch(error => {
+        if (error.status !== 401) throw error
+        return null
+      })
+      if (canonical) {
+        let school = null
+        if (canonical.rol !== 'PLATAFORMA') {
+          if (canonical.escuelaId && canonical.nombreEscuela) {
+            school = { escuelaId: canonical.escuelaId, nombre: canonical.nombreEscuela }
+          } else {
+            const schools = await requestSchool(canonical.token, '/me/escuelas', { signal })
+            school = schools.find(item => item.escuelaId === canonical.escuelaId)
+          }
+          if (!school) throw new Error('El plantel asignado no está disponible.')
+        }
+        setSession({ ...canonical, school, scope: new AbortController(), tipoAcceso: 'CUENTA_ESCOLAR' })
+        return
+      }
+      const acceso = await validarAcceso(codigo, signal)
 
       if (!acceso?.valido) {
         setError(
@@ -40,7 +80,7 @@ function DemoApp() {
       }
 
       if (acceso.tipoAcceso === 'TUTOR') {
-        const alumnos = await consultarAlumnos(codigo)
+        const alumnos = await consultarAlumnos(codigo, {}, signal)
         const alumno = alumnos?.[0]
 
         if (!alumno) {
@@ -69,13 +109,18 @@ function DemoApp() {
       setError('Tipo de acceso no reconocido.')
 
     } catch (err) {
-      setError(err.message)
+      setError(err.name === 'TimeoutError' ? 'El servidor tardó demasiado en responder.'
+        : err.status ? schoolErrorMessage(err) : err.message)
     } finally {
       setLoading(false)
     }
   }
 
   function salir() {
+    if (session?.scope) {
+      session.scope.abort()
+      requestSchool(session.token, '/sesiones', { method: 'DELETE', signal: AbortSignal.timeout(5000) }).catch(() => {})
+    }
     setSession(null)
     setAlumnoTutor(null)
     setError('')
@@ -87,14 +132,16 @@ function DemoApp() {
         subtitle={
           session?.tipoAcceso === 'SISTEMA'
             ? 'Administración de asistencia'
-            : 'Consulta de asistencia por código de seguridad'
+            : session?.tipoAcceso === 'CUENTA_ESCOLAR'
+              ? session.school?.nombre ?? 'Administración de plataforma'
+              : 'Consulta de asistencia por código de seguridad'
         }
         userLabel={
           session?.tipoAcceso === 'SISTEMA'
             ? nombreVisibleUsuarioSistema(session)
             : session?.tipoAcceso === 'TUTOR'
               ? `Bienvenido, ${alumnoTutor?.tutor?.nombre || 'Tutor'}`
-              : null
+              : session?.nombre ?? null
         }
         mobileWelcomeLabel={
           session?.tipoAcceso === 'TUTOR'
@@ -122,6 +169,7 @@ function DemoApp() {
           usuario={session}
         />
       )}
+      {session?.tipoAcceso === 'CUENTA_ESCOLAR' && <AccountWorkspace session={session} onExpired={salir} />}
     </div>
   )
 }

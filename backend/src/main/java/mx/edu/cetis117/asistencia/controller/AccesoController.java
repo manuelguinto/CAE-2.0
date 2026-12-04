@@ -5,6 +5,8 @@ import mx.edu.cetis117.asistencia.service.AccesoService;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,6 +22,13 @@ public class AccesoController {
     ) {
         this.accesoService = accesoService;
     }
+
+    @PostMapping("/validar")
+    public AccesoResponse validar(@RequestBody SolicitudAcceso solicitud) throws Exception {
+        return accesoService.validar(solicitud.codigo());
+    }
+
+    public record SolicitudAcceso(String codigo) {}
 
     @GetMapping("/validar")
     public AccesoResponse validar(

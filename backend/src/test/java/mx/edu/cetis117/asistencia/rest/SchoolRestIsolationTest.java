@@ -41,10 +41,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "cae.firestore.emulator-host=127.0.0.1:8287")
+@SpringBootTest(properties = {"cae.firestore.emulator-host=127.0.0.1:8287", "server.address=127.0.0.1",
+        "cae.web.local=true"})
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @EnabledIfSystemProperty(named = "cae.qa.schoolEmulator", matches = "true")
 class SchoolRestIsolationTest {
+    private static final String PLATFORM_KEY = UUID.randomUUID().toString();
     private static final String ISSUER = "urn:cae:qa:issuer";
     private static final String AUDIENCE = "urn:cae:qa:audience";
     private static final String GROUP = "grupo-comun";
@@ -61,12 +63,230 @@ class SchoolRestIsolationTest {
     private MockMvc mvc;
     @Autowired
     private ObjectMapper json;
+    @Test
+    void platformCreatesSchoolAndSuperUserDelegatesOnlyWithinOwnSchool() throws Exception {
+        String school = "alta-" + UUID.randomUUID();
+        String admin = "admin-" + UUID.randomUUID();
+        String schoolKey = Character.toString(0xE000 + new SecureRandom().nextInt(0x1900));
+        String adminKey = "00" + UUID.randomUUID();
+        String platformId = "plat-" + UUID.randomUUID();
+        firestore.collection("CAEUsuariosSistema").document(platformId).set(Map.of(
+                "idUsuario", platformId, "nombre", "Plataforma ficticia", "activo", true,
+                "EsSuperUsuario", true, "codigoHash", PLATFORM_KEY)).get();
+        String legacyCode = UUID.randomUUID().toString();
+        String legacyHash = mx.edu.cetis117.asistencia.escuela.rest.onboarding.SystemAccessCodes
+                .encode(legacyCode).substring("pbkdf2:".length());
+        String legacyId = "hash-" + UUID.randomUUID();
+        firestore.collection("CAEUsuariosSistema").document(legacyId).create(Map.of(
+                "idUsuario", legacyId, "nombre", "Usuario ficticio", "activo", true,
+                "EsSuperUsuario", false, "escuelaId", escuelaB, "codigoHash", legacyHash)).get();
+        loginByCode(legacyCode, "ADMINISTRADOR", null);
+        String splitCode = UUID.randomUUID().toString();
+        String splitHash = mx.edu.cetis117.asistencia.escuela.rest.onboarding.SystemAccessCodes
+                .encode(splitCode).substring("pbkdf2:".length());
+        String splitId = "split-" + UUID.randomUUID();
+        firestore.collection("CAEUsuariosSistema").document(splitId).create(Map.of(
+                "idUsuario", splitId, "nombre", "Usuario ficticio", "activo", true,
+                "EsSuperUsuario", false, "escuelaId", escuelaB, "codigoVerificador", splitHash)).get();
+        loginByCode(splitCode, "ADMINISTRADOR", null);
+        var platformResponse = mvc.perform(post("/api/v2/sesiones/codigo").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("codigo", PLATFORM_KEY))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("PLATAFORMA"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String platformSession = "Bearer " + json.readTree(platformResponse).path("token").asText();
+        String legacyAdminCode = "00" + UUID.randomUUID();
+        var legacyUser = new LinkedHashMap<String, Object>(Map.of(
+                "nombre", "Usuario ficticio", "rol", "SYSADMIN", "codigoSeguridad", legacyAdminCode));
+        var created = mvc.perform(post("/api/usuarios-sistema").header("X-Codigo-Sistema", PLATFORM_KEY)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(legacyUser)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String legacyUserId = json.readTree(created).path("idUsuario").asText();
+        legacyUser.put("nombre", "Usuario ficticio editado");
+        mvc.perform(put("/api/usuarios-sistema/" + legacyUserId).header("X-Codigo-Sistema", PLATFORM_KEY)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(legacyUser)))
+                .andExpect(status().isOk());
+        legacyUser.remove("codigoSeguridad");
+        mvc.perform(put("/api/usuarios-sistema/" + legacyUserId).header("X-Codigo-Sistema", PLATFORM_KEY)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(legacyUser)))
+                .andExpect(status().isOk());
+        var storedAccount = firestore.collection("CAEUsuariosSistema").whereEqualTo("idUsuario", legacyUserId)
+                .get().get().getDocuments().getFirst();
+        assertTrue(storedAccount.getString("codigoHash").startsWith("pbkdf2:"));
+        assertFalse(storedAccount.contains("codigoVerificador"));
+        assertFalse(storedAccount.contains("codigoHuella"));
+        mvc.perform(post("/api/acceso/validar").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("codigo", legacyAdminCode))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.idUsuario").value(legacyUserId));
+        mvc.perform(post("/api/v2/sesiones/codigo").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("codigo", ""))))
+                .andExpect(status().isUnauthorized());
+        var alta = Map.of("escuelaId", school, "nombre", "Escuela sintética alta",
+                "zonaHoraria", "America/Mexico_City", "clave", schoolKey,
+                "nombreUsuario", "Superusuario ficticio");
+        mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, person(uidA))
+                        .contentType(MediaType.APPLICATION_JSON).content(body(alta)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, platformSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(alta)))
+                .andExpect(status().isCreated());
+        String superSession = loginByCode(schoolKey, "SUPERUSUARIO", alta.get("nombre"));
+        mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, superSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(alta)))
+                .andExpect(status().isForbidden());
+        var duplicate = new LinkedHashMap<>(alta);
+        duplicate.put("escuelaId", escuelaB + "-duplicado");
+        mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, platformSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(duplicate)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("codigo_en_uso"));
+        duplicate.put("clave", legacyCode);
+        mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, platformSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(duplicate)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("codigo_en_uso"));
+        var raceA = new LinkedHashMap<>(alta);
+        var raceB = new LinkedHashMap<>(alta);
+        String racingCode = UUID.randomUUID().toString();
+        raceA.put("escuelaId", "race-a-" + UUID.randomUUID());
+        raceB.put("escuelaId", "race-b-" + UUID.randomUUID());
+        raceA.put("clave", racingCode);
+        raceB.put("clave", racingCode);
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var gate = new java.util.concurrent.CyclicBarrier(2);
+            var first = executor.submit(() -> createConcurrentSchool(gate, platformSession, raceA));
+            var second = executor.submit(() -> createConcurrentSchool(gate, platformSession, raceB));
+            assertEquals(java.util.Set.of(201, 409),
+                    java.util.Set.of(first.get(30, java.util.concurrent.TimeUnit.SECONDS),
+                            second.get(30, java.util.concurrent.TimeUnit.SECONDS)));
+        }
+        var nuevo = Map.of("usuario", admin, "clave", adminKey, "nombre", "Admin ficticio");
+        mvc.perform(post(route(school, "/administradores")).header(HttpHeaders.AUTHORIZATION, superSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(nuevo)))
+                .andExpect(status().isCreated());
+        String adminSession = loginByCode(adminKey, "ADMINISTRADOR", alta.get("nombre"));
+        String editRoute = "/api/v2/usuarios-sistema/" + admin;
+        var edit = Map.of("nombre", "Administrador ficticio editado", "rol", "SYSADMIN",
+                "tituloPuesto", "Control escolar", "activo", true);
+        mvc.perform(put("/api/v2/usuarios-sistema/" + legacyId).header(HttpHeaders.AUTHORIZATION, adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(edit)))
+                .andExpect(status().isNotFound());
+        mvc.perform(put(editRoute).header(HttpHeaders.AUTHORIZATION, platformSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(edit)))
+                .andExpect(status().isNoContent());
+        var edited = firestore.collection("CAEUsuariosSistema").document(admin).get().get();
+        assertEquals("Administrador ficticio editado", edited.getString("nombre"));
+        assertEquals(school, edited.getString("escuelaId"));
+        assertEquals(false, edited.getBoolean("EsSuperUsuario"));
+        mvc.perform(get("/api/v2/usuarios-sistema").header(HttpHeaders.AUTHORIZATION, platformSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.idUsuario == '" + legacyId + "')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.idUsuario == '" + admin + "')]").isNotEmpty())
+                .andExpect(jsonPath("$..codigoHash").isEmpty());
+        mvc.perform(get("/api/v2/usuarios-sistema").param("escuelaId", escuelaB)
+                        .header(HttpHeaders.AUTHORIZATION, adminSession))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v2/usuarios-sistema").header(HttpHeaders.AUTHORIZATION, adminSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.escuelaId != '" + school + "')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.idUsuario == '" + admin + "' && @.esSuperUsuario == false)]").isNotEmpty())
+                .andExpect(jsonPath("$..codigoHash").isEmpty());
+        assertTrue(firestore.collection("CAEUsuariosSistema").document(admin).get().get()
+                .getString("codigoHash").startsWith("pbkdf2:"));
+        login(admin, adminKey, "ADMINISTRADOR");
+        mvc.perform(post(route(escuelaB, "/administradores")).header(HttpHeaders.AUTHORIZATION, adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(nuevo)))
+                .andExpect(status().isForbidden());
+        String newAdmin = "admin-" + UUID.randomUUID();
+        var newAccount = Map.of("usuario", newAdmin, "clave", UUID.randomUUID().toString(), "nombre", "Alta ficticia");
+        mvc.perform(post(route(school, "/administradores")).header(HttpHeaders.AUTHORIZATION, adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(newAccount)))
+                .andExpect(status().isCreated());
+        var editBySchool = Map.of("nombre", "Edición escolar", "rol", "PLATAFORMA", "activo", false);
+        mvc.perform(put("/api/v2/usuarios-sistema/" + newAdmin).header(HttpHeaders.AUTHORIZATION, adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(editBySchool)))
+                .andExpect(status().isNoContent());
+        var deactivated = firestore.collection("CAEUsuariosSistema").document(newAdmin).get().get();
+        assertEquals(school, deactivated.getString("escuelaId"));
+        assertEquals("Edición escolar", deactivated.getString("nombre"));
+        assertEquals("SYSADMIN", deactivated.getString("rol"));
+        assertEquals(false, deactivated.getBoolean("activo"));
+        assertEquals(false, deactivated.getBoolean("EsSuperUsuario"));
+        mvc.perform(put(editRoute).header(HttpHeaders.AUTHORIZATION, adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(editBySchool)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(route(school, "/grupos/g-demo")).header(HttpHeaders.AUTHORIZATION, adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("nombre", "Grupo ficticio"))))
+                .andExpect(status().isNoContent());
+        mvc.perform(put(route(school, "/grupos/g-demo/horarios/base")).header(HttpHeaders.AUTHORIZATION, superSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("entrada", "08:00", "salida", "14:00"))))
+                .andExpect(status().isNoContent());
+        mvc.perform(put(route(school, "/alumnos/a-demo")).header(HttpHeaders.AUTHORIZATION, adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("grupoId", "g-demo", "nombre", "Alumno ficticio"))))
+                .andExpect(status().isNoContent());
+        mvc.perform(put(route(escuelaB, "/grupos/g-demo")).header(HttpHeaders.AUTHORIZATION, adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("nombre", "Grupo ficticio"))))
+                .andExpect(status().isNotFound());
+        assertTrue(col(school, "grupos").document("g-demo").collection("horarios").document("base").get().get().exists());
+        assertTrue(col(school, "alumnos").document("a-demo").get().get().exists());
+        assertFalse(col(escuelaB, "grupos").document("g-demo").get().get().exists());
+
+        var invalidCode = Map.of("codigo", UUID.randomUUID().toString());
+        mvc.perform(post("/api/v2/sesiones/codigo").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(invalidCode)))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error").value("identidad_no_valida"));
+
+        firestore.collection("CAEUsuariosSistema").document(admin)
+                .update("accesoSoloLocal", true).get();
+        mvc.perform(post("/api/v2/sesiones/codigo")
+                        .header(HttpHeaders.ORIGIN, "http://127.0.0.1:5173")
+                        .header(HttpHeaders.REFERER, "http://127.0.0.1:5173/")
+                        .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("codigo", adminKey))))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("permiso_insuficiente"));
+
+        String incompatibleCode = UUID.randomUUID().toString();
+        String incompatibleId = "local-qa-" + UUID.randomUUID();
+        firestore.collection("CAEUsuariosSistema").document(incompatibleId).create(Map.of(
+                "idUsuario", incompatibleId, "nombre", "Usuario ficticio", "activo", true,
+                "EsSuperUsuario", true, "accesoSoloLocal", true, "codigoHash", incompatibleCode)).get();
+        mvc.perform(post("/api/v2/sesiones/codigo").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("codigo", incompatibleCode))))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/acceso/validar").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("codigo", incompatibleCode))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.valido").value(false));
+    }
+
+    private int createConcurrentSchool(java.util.concurrent.CyclicBarrier gate, String session,
+            Map<String, String> fields) throws Exception {
+        gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        return mvc.perform(post("/api/v2/plataforma/escuelas").header(HttpHeaders.AUTHORIZATION, session)
+                .contentType(MediaType.APPLICATION_JSON).content(body(fields)))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private String loginByCode(String code, String role, String nombreEscuela) throws Exception {
+        var response = mvc.perform(post("/api/v2/sesiones/codigo").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("codigo", code))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value(role))
+                .andExpect(jsonPath("$.nombreEscuela").value(org.hamcrest.Matchers.is(nombreEscuela)))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return "Bearer " + json.readTree(response).path("token").asText();
+    }
+
+    private String login(String usuario, String clave, String rol) throws Exception {
+        var response = mvc.perform(post("/api/v2/sesiones").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("usuario", usuario, "clave", clave))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value(rol))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return "Bearer " + json.readTree(response).path("token").asText();
+    }
+
     @TestBean(methodName = "emulatedFirestore")
     private Firestore firestore;
 
     static Firestore emulatedFirestore() {
         String host = "127.0.0.1:8287";
-        return FirestoreOptions.newBuilder().setProjectId("demo-cae2").setDatabaseId("(default)")
+        return FirestoreOptions.newBuilder().setProjectId("demo-cae2")
+                .setDatabaseId("qa-rest-" + UUID.randomUUID().toString().substring(0, 8))
                 .setHost(host).setEmulatorHost(host).setCredentials(NoCredentials.getInstance()).build().getService();
     }
 
@@ -78,6 +298,9 @@ class SchoolRestIsolationTest {
 
     @DynamicPropertySource
     static void configureSyntheticIssuer(DynamicPropertyRegistry registry) {
+        registry.add("CAE_PLATFORM_USERNAME", () -> "plataforma-qa");
+        registry.add("CAE_PLATFORM_PASSWORD", () -> PLATFORM_KEY);
+        registry.add("CAE_CODE_LOOKUP_KEY", () -> Base64.getEncoder().encodeToString(SECRET));
         registry.add("cae.auth.local.enabled", () -> true);
         registry.add("cae.auth.local.issuer", () -> ISSUER);
         registry.add("cae.auth.local.audience", () -> AUDIENCE);
@@ -114,7 +337,99 @@ class SchoolRestIsolationTest {
     }
 
     @Test
+    void monitoringDetailsAndExistingSchedulesStayInsideTheSchool() throws Exception {
+        String day = "2026-12-03";
+        var arrival = java.util.Date.from(Instant.parse("2026-12-03T14:12:00Z"));
+        col(escuelaA, "alumnos").document("retardo-a").set(Map.of(
+                "activo", true, "idGrupo", GROUP, "nombre", "Ana Ficticia")).get();
+        col(escuelaA, "alumnos").document("suspendido-a").set(Map.of(
+                "activo", true, "idGrupo", GROUP, "nombre", "Beto Ficticio")).get();
+        col(escuelaA, "registros").document("entrada-a").set(Map.of(
+                "fechaEscolar", day, "idGrupo", GROUP, "idAlumno", "retardo-a",
+                "fechaHoraEntrada", arrival, "retardo", true, "horaEntradaProgramada", "08:00")).get();
+        col(escuelaA, "suspensiones").document("suspension-a").set(Map.of(
+                "idAlumno", "suspendido-a", "activo", true, "fechaInicio",
+                java.util.Date.from(Instant.parse("2026-12-03T06:00:00Z")), "motivo", "Prueba")).get();
+        var a = person(uidA);
+        mvc.perform(get(route(escuelaA, "/monitoreo/detalle")).param("fecha", day).header(HttpHeaders.AUTHORIZATION, a))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.faltas[0].nombre").value("Alumno ficticio A"))
+                .andExpect(jsonPath("$.retardos[0].minutosRetardo").value(12))
+                .andExpect(jsonPath("$.suspensiones[0].nombre").value("Beto Ficticio"))
+                .andExpect(jsonPath("$.grupos[0].elegibles").value(2))
+                .andExpect(jsonPath("$.grupos[0].porcentajeAsistencia").value(50));
+        mvc.perform(get(route(escuelaB, "/monitoreo/detalle")).param("fecha", day).header(HttpHeaders.AUTHORIZATION, a))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(route(escuelaB, "/monitoreo/detalle")).param("fecha", day)
+                        .header(HttpHeaders.AUTHORIZATION, person(uidB)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.faltas[0].nombre").value("Alumno ficticio B"));
+        String path = "/grupos/" + GROUP + "/horarios";
+        for (String entrada : List.of("08:00", "09:00")) {
+            mvc.perform(put(route(escuelaA, path + "/base")).header(HttpHeaders.AUTHORIZATION, a)
+                            .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("entrada", entrada, "salida", "14:00"))))
+                    .andExpect(status().isNoContent());
+        }
+        mvc.perform(get(route(escuelaA, path)).header(HttpHeaders.AUTHORIZATION, a))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.base.horaEntrada").value("09:00"));
+        mvc.perform(get(route(escuelaB, path)).header(HttpHeaders.AUTHORIZATION, a))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void schoolSuspensionDirectoryKeepsScopeAndSeverity() throws Exception {
+        var a = person(uidA);
+        var b = person(uidB);
+        var suspension = Map.of("id", "suspension-qa", "alumnoId", STUDENT,
+                "inicio", "2026-12-03T06:00:00Z", "fin", "2026-12-04T06:00:00Z",
+                "motivo", "Prueba ficticia", "severidad", "CRÍTICA");
+        mvc.perform(post(route(escuelaA, "/suspensiones")).header(HttpHeaders.AUTHORIZATION, a)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(suspension)))
+                .andExpect(status().isCreated());
+        mvc.perform(get(route(escuelaA, "/suspensiones")).header(HttpHeaders.AUTHORIZATION, a))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.['suspension-qa'].severidad").value("CRÍTICA"))
+                .andExpect(jsonPath("$.['suspension-qa'].activo").value(true));
+        mvc.perform(get(route(escuelaB, "/suspensiones")).header(HttpHeaders.AUTHORIZATION, b))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.['suspension-qa']").doesNotExist());
+        mvc.perform(get(route(escuelaA, "/suspensiones")).header(HttpHeaders.AUTHORIZATION, b))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void groupExitCardsUseSchoolPolicyAndIgnoreAuthorizationsFromOtherSchools() throws Exception {
+        var from = java.util.Date.from(Instant.now().minusSeconds(300));
+        var until = java.util.Date.from(Instant.now().plusSeconds(1800));
+        String status = "/grupos/estado-salida";
+        col(escuelaA, "autorizaciones").document("salida-de-grupo").set(Map.of(
+                "tipo", "GRUPO", "direccion", "SALIDA", "idGrupo", GROUP,
+                "activo", true, "inicio", from, "fin", until)).get();
+        col(escuelaB, "grupos").document(GROUP).collection("horarios").document("base")
+                .set(Map.of("horaEntrada", "07:00", "horaSalida", "14:00")).get();
+        var fechaLocal = java.time.LocalDate.now(java.time.ZoneId.of("America/Mexico_City"));
+        col(escuelaB, "grupos").document(GROUP).collection("horarios").document(fechaLocal.toString())
+                .set(Map.of("horaSalida", "15:15")).get();
+        col(escuelaB, "configuracion").document("operacion").set(Map.of("minutosToleranciaSalida", 1440)).get();
+        var a = person(uidA);
+        var b = person(uidB);
+        mvc.perform(get(route(escuelaA, status)).header(HttpHeaders.AUTHORIZATION, a))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.idGrupo == '" + GROUP + "' && @.estadoSalida == 'SALIDA_POR_AUTORIZACION')]").isNotEmpty());
+        mvc.perform(get(route(escuelaB, status)).header(HttpHeaders.AUTHORIZATION, b))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.idGrupo == '" + GROUP + "' && @.horaSalidaEfectiva == '15:15')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.idGrupo == '" + GROUP + "' && @.estadoSalida == 'SALIDA_POR_HORARIO')]").isNotEmpty());
+        col(escuelaA, "autorizaciones").document("salida-general").set(Map.of(
+                "tipo", "GENERAL", "direccion", "SALIDA", "activo", true, "inicio", from, "fin", until)).get();
+        mvc.perform(get(route(escuelaA, status)).header(HttpHeaders.AUTHORIZATION, a))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.idGrupo == '" + GROUP + "' && @.estadoSalida == 'SALIDA_GENERAL')]").isNotEmpty());
+        mvc.perform(get(route(escuelaB, status)).header(HttpHeaders.AUTHORIZATION, a))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void membershipWriteUpdatesOnlyTheAuthorizedSchoolAndPrivateIndex() throws Exception {
+        col(escuelaA, "membresias").document(uidA).update("rol", "SUPERUSUARIO").get();
         var membership = Map.of("rol", "TUTOR", "activo", true, "permisos", List.of(), "grupos", List.of());
         mvc.perform(put(route(escuelaB, "/membresias/" + uidB))
                         .header(HttpHeaders.AUTHORIZATION, person(uidA))
@@ -171,13 +486,60 @@ class SchoolRestIsolationTest {
 
     @Test
     void alumnoWritesStayInsideSchoolAndRejectUnknownGroup() throws Exception {
+        var tutor = Map.of("nombre", "Tutor ficticio", "parentesco", "Tutor", "telefono", "0000000000");
+        mvc.perform(put(route(escuelaA, "/alumnos/tutor-nuevo"))
+                        .header(HttpHeaders.AUTHORIZATION, person(uidA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("nombre", "Alumno ficticio nuevo", "grupoId", GROUP, "tutor", tutor))))
+                .andExpect(status().isNoContent());
+        var nuevo = col(escuelaA, "alumnos").document("tutor-nuevo").get().get();
+        assertTrue(nuevo.getString("codigoTutorHash").matches("[0-9]{6}"));
+        assertFalse(col(escuelaB, "alumnos").document("tutor-nuevo").get().get().exists());
         mvc.perform(put(route(escuelaA, "/alumnos/" + STUDENT))
                         .header(HttpHeaders.AUTHORIZATION, person(uidA))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(Map.of("nombre", "Alumno A editado", "grupoId", GROUP))))
+                        .content(body(Map.of("nombre", "Alumno A editado", "grupoId", GROUP, "tutor", tutor))))
                 .andExpect(status().isNoContent());
         assertEquals("Alumno A editado", col(escuelaA, "alumnos").document(STUDENT).get().get().getString("nombre"));
+        assertEquals("Tutor ficticio", col(escuelaA, "alumnos").document(STUDENT).get().get().getString("tutor.nombre"));
         assertEquals("Alumno ficticio B", col(escuelaB, "alumnos").document(STUDENT).get().get().getString("nombre"));
+        assertFalse(col(escuelaB, "alumnos").document(STUDENT).get().get().contains("tutor"));
+        assertEquals("credencial-de-prueba",
+                col(escuelaA, "alumnos").document(STUDENT).get().get().getString("codigoTutorHash"));
+        String codigoTutor = nuevo.getString("codigoTutorHash");
+        mvc.perform(put(route(escuelaA, "/alumnos/tutor-nuevo"))
+                        .header(HttpHeaders.AUTHORIZATION, person(uidA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("nombre", "Alumno A editado", "grupoId", GROUP, "tutor", tutor))))
+                .andExpect(status().isNoContent());
+        assertEquals(codigoTutor, col(escuelaA, "alumnos").document("tutor-nuevo").get().get().getString("codigoTutorHash"));
+        mvc.perform(get(route(escuelaA, "/alumnos")).header(HttpHeaders.AUTHORIZATION, person(uidA)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$..tutor").isEmpty());
+        mvc.perform(get(route(escuelaA, "/alumnos/tutor-nuevo/detalle"))
+                        .header(HttpHeaders.AUTHORIZATION, person(uidA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grupoId").value(GROUP))
+                .andExpect(jsonPath("$.tutor.nombre").value("Tutor ficticio"))
+                .andExpect(jsonPath("$.codigoAccesoTutor").value(codigoTutor))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Server-Timing", org.hamcrest.Matchers.matchesPattern(
+                                "session;dur=[0-9]+, firestore;dur=[0-9]+, preparation;dur=[0-9]+")))
+                .andExpect(jsonPath("$.registros").isMap())
+                .andExpect(jsonPath("$.horarios").isMap())
+                .andExpect(jsonPath("$..codigoTutorHash").doesNotExist());
+        mvc.perform(get(route(escuelaA, "/alumnos/tutor-nuevo/detalle"))
+                        .header(HttpHeaders.AUTHORIZATION, person(uidB)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(route(escuelaB, "/alumnos/" + STUDENT + "/detalle"))
+                        .header(HttpHeaders.AUTHORIZATION, person(uidB)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tutor").isEmpty())
+                .andExpect(jsonPath("$.codigoAccesoTutor").doesNotExist());
+        mvc.perform(get(route(escuelaA, "/catalogo")).header(HttpHeaders.AUTHORIZATION, person(uidA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grupos").isMap())
+                .andExpect(jsonPath("$.alumnos").isMap())
+                .andExpect(jsonPath("$..codigoTutorHash").isEmpty())
+                .andExpect(jsonPath("$..codigoAccesoTutor").isEmpty());
 
         mvc.perform(put(route(escuelaA, "/alumnos/nuevo"))
                         .header(HttpHeaders.AUTHORIZATION, person(uidA))
@@ -185,6 +547,40 @@ class SchoolRestIsolationTest {
                         .content(body(Map.of("nombre", "Alumno nuevo", "grupoId", GROUP_B))))
                 .andExpect(status().isNotFound());
         assertFalse(col(escuelaA, "alumnos").document("nuevo").get().get().exists());
+    }
+
+    @Test
+    void tutorCodeOpensOnlyItsSchoolStudentAndFailsAfterDeactivation() throws Exception {
+        String alumno = "tutor-portal-demo";
+        var tutor = Map.of("nombre", "Tutor ficticio", "parentesco", "Tutor", "telefono", "0000000000");
+        for (String escuela : List.of(escuelaA, escuelaB)) {
+            mvc.perform(put(route(escuela, "/alumnos/" + alumno))
+                            .header(HttpHeaders.AUTHORIZATION, person(escuela.equals(escuelaA) ? uidA : uidB))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of("nombre", escuela.equals(escuelaA) ? "Alumno A" : "Alumno B",
+                                    "grupoId", GROUP, "tutor", tutor))))
+                    .andExpect(status().isNoContent());
+            col(escuela, "registros").document(escuela.equals(escuelaA) ? "asistencia-a" : "asistencia-b")
+                    .set(Map.of("idAlumno", alumno, "fechaEscolar", "2026-11-18", "estado", "ENTRADA_REGISTRADA")).get();
+        }
+        var student = col(escuelaA, "alumnos").document(alumno);
+        String code = student.get().get().getString("codigoTutorHash");
+        byte[] lesson = body(Map.of("codigo", code)).getBytes(StandardCharsets.UTF_8);
+        mvc.perform(post("/api/v2/sesiones/tutor").contentType(MediaType.APPLICATION_JSON).content(lesson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombreCompleto").value("Alumno A"))
+                .andExpect(jsonPath("$.registros.asistencia-a").exists())
+                .andExpect(jsonPath("$.registros.asistencia-b").doesNotExist())
+                .andExpect(jsonPath("$..codigoTutorHash").doesNotExist());
+        mvc.perform(post("/api/v2/sesiones/tutor").param("escuelaId", escuelaB)
+                        .contentType(MediaType.APPLICATION_JSON).content(lesson))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v2/sesiones/tutor").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("codigo", "un-codigo-invalido"))))
+                .andExpect(status().isUnauthorized());
+        student.update("activo", false).get();
+        mvc.perform(post("/api/v2/sesiones/tutor").contentType(MediaType.APPLICATION_JSON).content(lesson))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -330,7 +726,3 @@ class SchoolRestIsolationTest {
         return "Bearer " + token;
     }
 }
-
-
-
-

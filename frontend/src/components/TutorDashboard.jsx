@@ -5,6 +5,7 @@ import { formatDateMask } from '../utils/dateFormat'
 export default function TutorDashboard({
   alumno,
   mostrarCodigoTutor = false,
+  schoolView = false,
 }) {
   const registros = alumno?.registros || []
   const diasSemana = [
@@ -24,18 +25,20 @@ export default function TutorDashboard({
   ).length
 
   const ultimo = registros.find((item) => item.horaEntrada || item.horaSalida)
+  const Container = schoolView ? 'section' : 'main'
 
   return (
-    <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+    <Container className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
       <section className="app-card border-l-4 border-l-cae-blue p-5 sm:p-6">
         <h1 className="text-2xl font-black text-cae-navy">CAE - Control de Asistencia Escolar</h1>
         <p className="mt-2 text-sm text-cae-muted">
-          Código validado. Esta vista muestra únicamente la información del alumno relacionado.
+          {schoolView ? 'Consulta del registro escolar del alumno.'
+            : 'Código validado. Esta vista muestra únicamente la información del alumno relacionado.'}
         </p>
       </section>
 
       <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
-        <StudentSummary alumno={alumno} />
+        <StudentSummary alumno={alumno} groupName={schoolView ? alumno?.horariosGrupo?.nombreGrupo : undefined} />
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
           <Metric title="Entradas" value={entradas} note="Registradas" />
@@ -74,7 +77,7 @@ export default function TutorDashboard({
         <p className="mt-3 text-xs text-cae-muted">Horario habitual del grupo; las autorizaciones de salida pueden permitir una salida anterior.</p>
       </section>
 
-      {mostrarCodigoTutor && (
+      {(mostrarCodigoTutor || schoolView) && (
         <section className="app-card p-5 sm:p-6">
           <h3 className="section-title">Información del tutor</h3>
 
@@ -83,11 +86,17 @@ export default function TutorDashboard({
             <Info label="Parentesco" value={alumno?.tutor?.parentesco} />
             <Info label="Teléfono" value={alumno?.tutor?.telefono} />
             <Info label="Correo" value={alumno?.tutor?.correo} />
-            <Info label="Código de seguridad del tutor" value={alumno?.codigoTutorHash || 'No disponible'} />
+            {schoolView && alumno?.tutor?.telefonoAlternativo && (
+              <Info label="Teléfono alternativo" value={alumno.tutor.telefonoAlternativo} />
+            )}
+            {(mostrarCodigoTutor || schoolView) && (
+              <Info label="Código de seguridad del tutor"
+                value={(schoolView ? alumno?.codigoAccesoTutor : alumno?.codigoTutorHash) || 'No disponible'} />
+            )}
           </div>
         </section>
       )}
-    </main>
+    </Container>
   )
 }
 

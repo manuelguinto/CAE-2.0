@@ -1,6 +1,7 @@
 package mx.edu.cetis117.asistencia.escuela.rest.auth;
 
 import mx.edu.cetis117.asistencia.escuela.SchoolPrincipal;
+import mx.edu.cetis117.asistencia.escuela.rest.onboarding.OnboardingService;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -17,7 +18,7 @@ public final class SchoolRestAuth {
     }
 
     public SchoolPrincipal authenticate(String authorizationHeader) {
-        if (verifiers.size() != 1 || authorizationHeader == null
+        if (authorizationHeader == null
                 || !authorizationHeader.regionMatches(true, 0, BEARER, 0, BEARER.length())
                 || authorizationHeader.length() <= BEARER.length()
                 || authorizationHeader.length() > BEARER.length() + MAX_TOKEN_LENGTH) {
@@ -27,7 +28,13 @@ public final class SchoolRestAuth {
         if (token.chars().anyMatch(ch -> ch <= ' ' || ch >= '\u007f')) {
             throw new InvalidSchoolCredentialException();
         }
-        SchoolPrincipal principal = verifiers.getFirst().verify(token);
+        boolean onboarded = token.startsWith(OnboardingService.TOKEN_PREFIX);
+        var candidates = verifiers.stream()
+                .filter(verifier -> (verifier instanceof OnboardingService) == onboarded).toList();
+        if (candidates.size() != 1) {
+            throw new InvalidSchoolCredentialException();
+        }
+        SchoolPrincipal principal = candidates.getFirst().verify(token);
         if (principal == null) {
             throw new InvalidSchoolCredentialException();
         }
