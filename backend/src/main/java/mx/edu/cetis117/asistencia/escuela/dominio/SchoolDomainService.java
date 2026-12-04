@@ -155,7 +155,9 @@ public final class SchoolDomainService {
             var horarios = grupoId != null && school.get(GRUPOS, grupoId)
                     .filter(grupo -> Boolean.TRUE.equals(grupo.get("activo"))).isPresent()
                     ? school.listHorarios(grupoId) : Map.<String, Map<String, Object>>of();
-            var registros = project(school.findByStudent(REGISTROS, alumnoId), CAMPOS_REGISTRO);
+            var registros = new LinkedHashMap<>(project(school.findByStudent(REGISTROS, alumnoId), CAMPOS_REGISTRO));
+            school.eventosBitacora(alumnoId, grupoId)
+                    .forEach((id, event) -> registros.put(id, event.fields()));
             // The historical field contains the issued six-digit tutor code, despite its name.
             String codigo = alumno.get("codigoTutorHash") instanceof String valor && valor.matches("[0-9]{6}")
                     ? valor : null;
@@ -311,9 +313,17 @@ public final class SchoolDomainService {
     }
 
     public void guardarAutorizacion(SchoolContext context, Autorizacion authorization) {
+        guardarAutorizacion(context, authorization, null);
+    }
+
+    public void guardarAutorizacionHoy(SchoolContext context, Autorizacion authorization, Instant now) {
+        guardarAutorizacion(context, authorization, Objects.requireNonNull(now));
+    }
+
+    private void guardarAutorizacion(SchoolContext context, Autorizacion authorization, Instant now) {
         require(context, GESTIONAR_AUTORIZACIONES);
         Objects.requireNonNull(authorization);
-        if (!Objects.requireNonNull(authorization.inicio()).isBefore(Objects.requireNonNull(authorization.fin()))) {
+        if (now == null && !Objects.requireNonNull(authorization.inicio()).isBefore(Objects.requireNonNull(authorization.fin()))) {
             throw new IllegalArgumentException("La vigencia de la autorización es inválida.");
         }
         String reason = text(authorization.motivo(), "motivo");
@@ -323,6 +333,9 @@ public final class SchoolDomainService {
             throw new IllegalArgumentException("La autorización de entrada debe referirse a un alumno o grupo.");
         }
         repository.transaction(context, school -> {
+            var inicio = now == null ? authorization.inicio() : now;
+            var dia = inicio.atZone(school.zoneId()).toLocalDate();
+            var fin = now == null ? authorization.fin() : dia.plusDays(1).atStartOfDay(school.zoneId()).toInstant();
             String alumno = authorization.alumnoId();
             String grupo = authorization.grupoId();
             if (alumno != null) {
@@ -340,7 +353,7 @@ public final class SchoolDomainService {
                         || !"ENTRADA_REGISTRADA".equals(registro.get("estado"))
                         || !SchoolAttendanceService.instant(registro.get("fechaHoraEntrada"))
                             .atZone(school.zoneId()).toLocalDate()
-                            .equals(authorization.inicio().atZone(school.zoneId()).toLocalDate())) {
+                            .equals(dia)) {
                     throw unavailable();
                 }
             }
@@ -348,8 +361,8 @@ public final class SchoolDomainService {
             Map<String, Object> values = new LinkedHashMap<>(Map.of(
                     "tipo", authorization.tipo().name(),
                     "direccion", authorization.horaEntradaLimite() == null ? "SALIDA" : "ENTRADA",
-                    "inicio", Date.from(authorization.inicio()),
-                    "fin", Date.from(authorization.fin()),
+                    "inicio", Date.from(inicio),
+                    "fin", Date.from(fin),
                     "motivo", reason, "actorId", context.actorId(), "activo", true
             ));
             if (alumno != null) {
@@ -364,7 +377,9 @@ public final class SchoolDomainService {
             if (authorization.horaEntradaLimite() != null) {
                 values.put("horaEntradaLimite", authorization.horaEntradaLimite().toString());
             }
-            school.create(AUTORIZACIONES, authorization.id(), values);
+            String id = now != null && authorization.tipo() == Ambito.GENERAL
+                    ? "salida-general-" + dia : authorization.id();
+            school.create(AUTORIZACIONES, id, values);
             return null;
         });
     }

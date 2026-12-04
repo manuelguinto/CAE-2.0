@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { CheckIcon, SearchIcon } from './Icons'
 import { nombreVisibleUsuarioSistema } from '../utils/usuarioSistema'
-import SchoolValidityFields from './SchoolValidityFields'
 
 export default function AuthorizationModule({
   codigo,
@@ -29,7 +28,6 @@ export default function AuthorizationModule({
   const [motivo, setMotivo] = useState('')
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState(null)
-  const [validity, setValidity] = useState({})
 
   async function buscarAlumno() {
     setMessage(null)
@@ -123,7 +121,7 @@ export default function AuthorizationModule({
               motivo: motivo.trim(),
             }
 
-      const response = await createAuthorization(schoolMode ? { ...payload, alumnoId: alumno?.idAlumno, ...validity } : payload)
+      const response = await createAuthorization(schoolMode ? { ...payload, alumnoId: alumno?.idAlumno } : payload)
 
       setMessage({
         type:
@@ -303,7 +301,7 @@ export default function AuthorizationModule({
           />
         </div>
 
-        {schoolMode && <SchoolValidityFields id="vigencia-autorizacion" value={validity} onChange={setValidity} disabled={loading} />}
+        {schoolMode && <p className="text-sm text-cae-muted">Válida solo para el día de hoy en el plantel.</p>}
         {message && (
           <div
             className={`rounded-xl border px-4 py-3 text-sm font-semibold ${

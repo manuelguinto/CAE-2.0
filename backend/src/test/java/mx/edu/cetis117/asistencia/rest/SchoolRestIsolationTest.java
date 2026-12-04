@@ -571,12 +571,54 @@ class SchoolRestIsolationTest {
         var student = col(escuelaA, "alumnos").document(alumno);
         String code = student.get().get().getString("codigoTutorHash");
         byte[] lesson = body(Map.of("codigo", code)).getBytes(StandardCharsets.UTF_8);
+        var zone = java.time.ZoneId.of("America/Mexico_City");
+        var today = java.time.LocalDate.now(zone);
+        mvc.perform(post(route(escuelaA, "/autorizaciones")).header(HttpHeaders.AUTHORIZATION, person(uidA))
+                        .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("id", "entrada-demo",
+                                "tipo", "ALUMNO", "alumnoId", alumno, "horaEntradaLimite", "10:30", "motivo", "Llegada acordada"))))
+                .andExpect(status().isCreated());
+        var auth = col(escuelaA, "autorizaciones").document("entrada-demo").get().get();
+        assertEquals(today, auth.getDate("inicio").toInstant().atZone(zone).toLocalDate());
+        assertEquals(today.plusDays(1).atStartOfDay(zone).toInstant(), auth.getDate("fin").toInstant());
+        col(escuelaA, "suspensiones").document("suspension-demo").set(Map.of("idAlumno", alumno, "activo", true,
+                "fechaInicio", java.util.Date.from(today.atStartOfDay(zone).toInstant()),
+                "fechaFin", java.util.Date.from(today.plusDays(1).atStartOfDay(zone).toInstant()),
+                "motivo", "Suspensión ficticia", "severidad", "MODERADA")).get();
+        col(escuelaB, "suspensiones").document("suspension-ajena").set(Map.of("idAlumno", alumno, "activo", true,
+                "fechaInicio", java.util.Date.from(today.atStartOfDay(zone).toInstant()),
+                "motivo", "Suspensión de otro plantel")).get();
+        mvc.perform(get(route(escuelaA, "/alumnos/" + alumno + "/detalle"))
+                        .header(HttpHeaders.AUTHORIZATION, person(uidA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registros['entrada:entrada-demo'].horaEntradaLimite").value("10:30"))
+                .andExpect(jsonPath("$.registros['suspension:suspension-demo'].estado").value("Suspendido"))
+                .andExpect(jsonPath("$.registros['suspension:suspension-ajena']").doesNotExist());
         mvc.perform(post("/api/v2/sesiones/tutor").contentType(MediaType.APPLICATION_JSON).content(lesson))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nombreCompleto").value("Alumno A"))
                 .andExpect(jsonPath("$.registros.asistencia-a").exists())
                 .andExpect(jsonPath("$.registros.asistencia-b").doesNotExist())
+                .andExpect(jsonPath("$.registros['entrada:entrada-demo'].horaEntradaLimite").value("10:30"))
+                .andExpect(jsonPath("$.registros['entrada:entrada-demo'].fechaHoraEntrada").doesNotExist())
+                .andExpect(jsonPath("$.registros['suspension:suspension-demo'].estado").value("Suspendido"))
+                .andExpect(jsonPath("$.registros['suspension:suspension-ajena']").doesNotExist())
                 .andExpect(jsonPath("$..codigoTutorHash").doesNotExist());
+        mvc.perform(post(route(escuelaA, "/autorizaciones")).header(HttpHeaders.AUTHORIZATION, person(uidA))
+                        .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("id", "salida-demo",
+                                "tipo", "ALUMNO", "alumnoId", alumno, "motivo", "Salida acordada"))))
+                .andExpect(status().isCreated());
+        var ahora = java.util.Date.from(Instant.now());
+        col(escuelaA, "registros").document("asistencia-hoy").set(Map.of(
+                "idAlumno", alumno, "fechaEscolar", today.toString(), "estado", "COMPLETADO",
+                "fechaHoraEntrada", ahora, "fechaHoraSalida", ahora)).get();
+        mvc.perform(get(route(escuelaA, "/alumnos/" + alumno + "/detalle"))
+                        .header(HttpHeaders.AUTHORIZATION, person(uidA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registros.asistencia-hoy.fechaHoraEntrada").exists())
+                .andExpect(jsonPath("$.registros.asistencia-hoy.fechaHoraSalida").exists())
+                .andExpect(jsonPath("$.registros['entrada:entrada-demo'].fechaEscolar").value(today.toString()))
+                .andExpect(jsonPath("$.registros['salida:salida-demo'].tipoHorarioAutorizacion").value("SALIDA"))
+                .andExpect(jsonPath("$.registros['suspension:suspension-demo'].fechaEscolar").value(today.toString()));
         mvc.perform(post("/api/v2/sesiones/tutor").param("escuelaId", escuelaB)
                         .contentType(MediaType.APPLICATION_JSON).content(lesson))
                 .andExpect(status().isBadRequest());

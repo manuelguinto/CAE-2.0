@@ -84,6 +84,29 @@ function statusItems(registro) {
   }]
 }
 
+function dailyStatuses(registro) {
+  const items = new Map(registro.eventos.flatMap(statusItems).map(item => [item.label, item]))
+  const limites = registro.eventos.map(evento => evento.horaEntradaLimite).filter(Boolean).sort()
+  if (registro.horaEntrada && limites.length && registro.horaEntrada > limites.at(-1)) {
+    items.set('RETARDO', { label: 'RETARDO', className: 'bg-rose-700 text-white' })
+  }
+  return [...items.values()]
+}
+
+function dailyText(registro, field) {
+  return [...new Set(registro.eventos.map(evento => textoAutorizacion(evento[field])).filter(Boolean))].join('\n')
+}
+
+function DayDate({ registro }) {
+  const periodos = [...new Set(registro.eventos.filter(evento => evento.fechaFinSuspencion)
+    .map(evento => formatDateMask(evento.fechaInicioSuspencion || registro.fecha)
+      + ' ? ' + formatDateMask(evento.fechaFinSuspencion)))]
+  return <>
+    {formatDateMask(registro.fecha)}
+    {periodos.map(periodo => <p key={periodo} className="mt-1 text-xs text-rose-800">{periodo}</p>)}
+  </>
+}
+
 function celdaSuspension(isSuspension, lado = '') {
   if (!isSuspension) return ''
   return `border-y-2 border-rose-600 bg-rose-50 ${lado === 'inicio' ? 'border-l-2' : ''} ${lado === 'fin' ? 'border-r-2' : ''}`
@@ -124,16 +147,15 @@ export default function AttendanceTable({
               </thead>
               <tbody className="divide-y divide-[#e3ebf3]">
                 {registros.map((registro, index) => {
-                  const esSuspension = registro.estado === 'Suspendido'
+                  const esSuspension = registro.eventos.some(evento => evento.estado === 'Suspendido')
+                  const autoriza = dailyText(registro, 'nombreAutoriza')
+                  const motivo = dailyText(registro, 'motivo')
+                  const estados = dailyStatuses(registro)
+                  const retardoAutorizado = estados.some(item => item.label === 'RETARDO')
                   return (
                   <tr key={`${registro.fecha}-${index}`} className={esSuspension ? 'bg-rose-50' : 'bg-white'}>
                     <td className={`px-5 py-4 font-semibold ${celdaSuspension(esSuspension, 'inicio')}`}>
-                      {esSuspension ? (
-                        <div className="space-y-1 whitespace-nowrap">
-                          <p>Inicio: {formatDateMask(registro.fechaInicioSuspencion || registro.fecha)}</p>
-                          <p className="font-bold text-rose-800">Fin: {formatDateMask(registro.fechaFinSuspencion)}</p>
-                        </div>
-                      ) : formatDateMask(registro.fecha)}
+                      <DayDate registro={registro} />
                     </td>
                     <td className={`px-5 py-4 ${celdaSuspension(esSuspension)}`}>
                       <div className="inline-flex min-w-24 flex-col rounded-2xl border border-[#ead6b1] bg-[#fff8e8] px-4 py-2 shadow-sm">
@@ -157,17 +179,17 @@ export default function AttendanceTable({
                     </td>
                     <td className={`px-5 py-4 ${celdaSuspension(esSuspension)}`}>
                       <div className="flex flex-col items-start gap-1">
-                        {statusItems(registro).map((item, itemIndex) => (
+                        {estados.map((item, itemIndex) => (
                           <span key={itemIndex} className={`pill ${item.className}`}>
                             {item.label}
                           </span>
                         ))}
                       </div>
                     </td>
-                    <td className={`whitespace-pre-line px-5 py-4 ${celdaSuspension(esSuspension)}`}>{textoAutorizacion(registro.nombreAutoriza) || '—'}</td>
+                    <td className={`whitespace-pre-line px-5 py-4 ${celdaSuspension(esSuspension)}`}>{autoriza || '—'}</td>
                     <td className={`whitespace-pre-line px-5 py-4 ${celdaSuspension(esSuspension, 'fin')}`}>
-                      {textoAutorizacion(registro.motivo) || '—'}
-                      {registro.retardo === true && (registro.tipoHorarioAutorizacion || '').split(',').map((tipo) => tipo.trim()).includes('ENTRADA') && (
+                      {motivo || '—'}
+                      {retardoAutorizado && (
                         <span className="mt-1 block font-semibold text-rose-700">
                           Llegó en tiempo posterior a la hora autorizada.
                         </span>
@@ -182,7 +204,11 @@ export default function AttendanceTable({
 
           <div className="space-y-3 p-4 md:hidden">
             {registros.map((registro, index) => {
-              const esSuspension = registro.estado === 'Suspendido'
+              const esSuspension = registro.eventos.some(evento => evento.estado === 'Suspendido')
+              const autoriza = dailyText(registro, 'nombreAutoriza')
+              const motivo = dailyText(registro, 'motivo')
+              const estados = dailyStatuses(registro)
+              const retardoAutorizado = estados.some(item => item.label === 'RETARDO')
               return (
               <article
                 key={`${registro.fecha}-${index}`}
@@ -190,12 +216,7 @@ export default function AttendanceTable({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    {esSuspension ? (
-                      <div className="font-bold text-rose-800">
-                        <p>Inicio: {formatDateMask(registro.fechaInicioSuspencion || registro.fecha)}</p>
-                        <p>Fin: {formatDateMask(registro.fechaFinSuspencion)}</p>
-                      </div>
-                    ) : <p className="font-black text-cae-ink">{formatDateMask(registro.fecha)}</p>}
+                    <div className="font-black text-cae-ink"><DayDate registro={registro} /></div>
                     <div className="mt-2 grid grid-cols-2 gap-2">
                       <div className="rounded-xl border border-[#ead6b1] bg-[#fff8e8] px-3 py-2">
                         <span className="block text-[10px] font-black uppercase tracking-wide text-[#aa7722]">
@@ -217,7 +238,7 @@ export default function AttendanceTable({
                     </div>
                   </div>
                   <span className="flex shrink-0 flex-col items-end gap-1">
-                    {statusItems(registro).map((item, itemIndex) => (
+                    {estados.map((item, itemIndex) => (
                       <span key={itemIndex} className={`pill ${item.className}`}>
                         {item.label}
                       </span>
@@ -225,16 +246,16 @@ export default function AttendanceTable({
                   </span>
                 </div>
 
-                {(registro.nombreAutoriza || registro.motivo) && (
+                {(autoriza || motivo || retardoAutorizado) && (
                   <div className="mt-3 rounded-xl bg-white p-3 text-sm">
                     <p>
                       <b>Autorizó:</b>
-                      <span className="mt-1 block whitespace-pre-line">{textoAutorizacion(registro.nombreAutoriza) || '—'}</span>
+                      <span className="mt-1 block whitespace-pre-line">{autoriza || '—'}</span>
                     </p>
                     <p className="mt-1">
                       <b>Motivo:</b>
-                      <span className="mt-1 block whitespace-pre-line">{textoAutorizacion(registro.motivo) || '—'}</span>
-                      {registro.retardo === true && (registro.tipoHorarioAutorizacion || '').split(',').map((tipo) => tipo.trim()).includes('ENTRADA') && (
+                      <span className="mt-1 block whitespace-pre-line">{motivo || '—'}</span>
+                      {retardoAutorizado && (
                         <span className="mt-1 block font-semibold text-rose-700">
                           Llegó en tiempo posterior a la hora autorizada.
                         </span>

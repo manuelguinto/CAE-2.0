@@ -8,6 +8,7 @@ import mx.edu.cetis117.asistencia.config.FirestoreCollections;
 import com.google.cloud.firestore.Transaction;
 import mx.edu.cetis117.asistencia.escuela.SchoolPermissionDeniedException;
 import mx.edu.cetis117.asistencia.escuela.SchoolPrincipal;
+import mx.edu.cetis117.asistencia.escuela.SchoolAttendanceTimeline;
 import mx.edu.cetis117.asistencia.escuela.rest.auth.InvalidSchoolCredentialException;
 import mx.edu.cetis117.asistencia.escuela.rest.auth.SchoolCredentialVerifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -226,13 +227,20 @@ public final class OnboardingService implements SchoolCredentialVerifier {
                     .get().getDocuments()) {
                 records.put(record.getId(), new TutorRecord(record.getString("fechaEscolar"),
                         isoDate(record.get("fechaHoraEntrada")), isoDate(record.get("fechaHoraSalida")),
-                        record.getString("estado"), Boolean.TRUE.equals(record.getBoolean("retardo"))));
+                        record.getString("estado"), Boolean.TRUE.equals(record.getBoolean("retardo")),
+                        null, null, null, null));
             }
+            String timezone = institution.getString("zonaHoraria");
+            var zone = timezone == null ? ZoneId.of("America/Mexico_City") : ZoneId.of(timezone);
+            SchoolAttendanceTimeline.listar(tx, school, studentId, groupId, zone)
+                    .forEach((id, event) -> records.put(id, new TutorRecord(event.fechaEscolar(), null, null,
+                            event.estado(), false, event.tipoHorarioAutorizacion(), event.horaEntradaLimite(),
+                            event.motivo(), event.severidad())));
             Object contact = alumno.get("tutor");
             String tutorName = contact instanceof Map<?, ?> fields && fields.get("nombre") instanceof String name
                     ? name : null;
             return new TutorPortal(studentId, alumno.getString("nombre"), groupId, groupName,
-                    tutorName, institution.getString("zonaHoraria"), records, schedules);
+                    tutorName, zone.getId(), records, schedules);
         }, com.google.cloud.firestore.TransactionOptions.createReadOnlyOptionsBuilder().build()));
         var limiter = attemptDocument(limiterKey);
         await(firestore.runTransaction(tx -> {
@@ -249,14 +257,20 @@ public final class OnboardingService implements SchoolCredentialVerifier {
     }
 
     private static String isoDate(Object value) {
+        var time = instante(value);
+        return time == null ? null : time.toString();
+    }
+
+    private static Instant instante(Object value) {
         if (value instanceof Timestamp time) {
-            return Instant.ofEpochSecond(time.getSeconds(), time.getNanos()).toString();
+            return Instant.ofEpochSecond(time.getSeconds(), time.getNanos());
         }
-        return value instanceof java.util.Date time ? time.toInstant().toString() : null;
+        return value instanceof java.util.Date time ? time.toInstant() : null;
     }
 
     public record TutorRecord(String fechaEscolar, String fechaHoraEntrada, String fechaHoraSalida,
-                              String estado, boolean retardo) {}
+                              String estado, boolean retardo, String tipoHorarioAutorizacion,
+                              String horaEntradaLimite, String motivo, String severidad) {}
     public record TutorSchedule(String horaEntrada, String horaSalida) {}
     public record TutorPortal(String idAlumno, String nombreCompleto, String idGrupo, String nombreGrupo,
                               String nombreTutor, String zonaHoraria, Map<String, TutorRecord> registros,

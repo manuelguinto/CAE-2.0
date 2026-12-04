@@ -1,13 +1,14 @@
 import AttendanceTable from './AttendanceTable'
 import StudentSummary from './StudentSummary'
 import { formatDateMask } from '../utils/dateFormat'
+import { agruparBitacora } from '../utils/attendanceDays'
 
 export default function TutorDashboard({
   alumno,
   mostrarCodigoTutor = false,
   schoolView = false,
 }) {
-  const registros = alumno?.registros || []
+  const registros = agruparBitacora(alumno?.registros || [])
   const diasSemana = [
     ['lunes', 'Lunes'],
     ['martes', 'Martes'],

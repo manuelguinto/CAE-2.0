@@ -171,6 +171,15 @@ public class SchoolRepository {
                     (id, data) -> idAlumno.equals(data.get("idAlumno")) && visible(collection, id, data));
         }
 
+        public Map<String, SchoolAttendanceTimeline.Event> eventosBitacora(
+                String alumnoId, String grupoId) throws Exception {
+            checkOpen();
+            if (context.permission() != SchoolPermission.LEER || !hasSchoolWideScope()) {
+                throw new SchoolAccessDeniedException();
+            }
+            return SchoolAttendanceTimeline.listar(tx, school, alumnoId, grupoId, zoneId());
+        }
+
         public void create(SchoolCollection collection, String id, Map<String, Object> data) {
             mutate(collection, id, data, Action.CREATE);
         }

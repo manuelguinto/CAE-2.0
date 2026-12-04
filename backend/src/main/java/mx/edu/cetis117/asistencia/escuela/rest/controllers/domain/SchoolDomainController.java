@@ -217,7 +217,7 @@ public final class SchoolDomainController {
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable String escuelaId, @RequestBody JsonNode request) {
         SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_AUTORIZACIONES);
-        domain.guardarAutorizacion(context, body(request, Autorizacion.class, "id", "tipo", "inicio", "fin", "motivo"));
+        domain.guardarAutorizacionHoy(context, body(request, Autorizacion.class, "id", "tipo", "motivo"), Instant.now());
     }
 
     @PostMapping(value = "/asistencia/eventos", consumes = MediaType.APPLICATION_JSON_VALUE)

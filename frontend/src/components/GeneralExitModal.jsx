@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { nombreVisibleUsuarioSistema } from '../utils/usuarioSistema'
-import SchoolValidityFields from './SchoolValidityFields'
 
 function horaActual() {
   const now = new Date()
@@ -20,14 +19,12 @@ export default function GeneralExitModal({
   const [hora, setHora] = useState(horaActual())
   const [motivo, setMotivo] = useState('')
   const [error, setError] = useState('')
-  const [validity, setValidity] = useState({})
 
   useEffect(() => {
     if (open) {
       setHora(horaActual())
       setMotivo('')
       setError('')
-      setValidity({})
     }
   }, [open])
 
@@ -47,7 +44,7 @@ export default function GeneralExitModal({
     }
 
     try {
-      await onConfirm(schoolMode ? { tipo: 'GENERAL', motivo: motivo.trim(), ...validity } : {
+      await onConfirm(schoolMode ? { tipo: 'GENERAL', motivo: motivo.trim() } : {
         tipo: 'GENERAL',
         horaSalidaGeneral: hora,
         idUsuarioAutoriza: usuario.idUsuario,
@@ -72,11 +69,11 @@ export default function GeneralExitModal({
 
         <div className="space-y-4 p-5">
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-            {schoolMode ? 'La salida general se autoriza para el plantel activo durante el intervalo indicado.'
+            {schoolMode ? 'La salida general se autoriza para el plantel activo durante el resto del día de hoy.'
               : 'Los alumnos que hayan registrado entrada hoy aparecerán con esta hora de salida, sin modificar masivamente sus registros.'}
           </div>
 
-          {schoolMode ? <SchoolValidityFields id="vigencia-salida" value={validity} onChange={setValidity} disabled={loading} /> : <div>
+          {!schoolMode && <div>
             <label className="form-label" htmlFor="hora-general">
               Hora de salida general
             </label>

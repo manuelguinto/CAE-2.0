@@ -44,6 +44,9 @@ export function toStudentDashboard(student, { grupoId, tutor, codigoAccesoTutor,
   const recordsByDate = Object.entries(records).map(([id, record]) => ({
     idRegistro: id, fecha: record.fechaEscolar,
     horaEntrada: readTime(record.fechaHoraEntrada), horaSalida: readTime(record.fechaHoraSalida),
+    tipoHorarioAutorizacion: record.tipoHorarioAutorizacion,
+    horaEntradaLimite: record.horaEntradaLimite?.slice(0, 5),
+    motivo: record.motivo, severidad: record.severidad,
     retardo: record.retardo, estado: record.estado === 'ENTRADA_REGISTRADA' ? 'EntradaRegistrada'
       : record.estado === 'COMPLETADO' ? 'Completado' : record.estado,
   })).sort((a, b) => String(b.fecha ?? '').localeCompare(String(a.fecha ?? '')))
@@ -69,10 +72,9 @@ export function createSchoolAdministrationClient(ask, showError, students, group
       return matches[0]
     },
     async authorize(fields) {
-      const period = validity(fields.inicio, fields.fin)
       await call('/autorizaciones', { method: 'POST', empty: true, body: {
-        id: fields.tipo === 'GENERAL' ? 'salida-general-' + fields.inicio.slice(0, 10) : crypto.randomUUID(),
-        tipo: fields.tipo, motivo: fields.motivo, ...period,
+        id: crypto.randomUUID(),
+        tipo: fields.tipo, motivo: fields.motivo,
         ...(fields.tipo === 'ALUMNO' ? { alumnoId: fields.alumnoId } : {}),
         ...(fields.tipo === 'GRUPO' ? { grupoId: fields.idGrupo } : {}),
         ...(fields.horaEntradaLimite ? { horaEntradaLimite: fields.horaEntradaLimite } : {}),
