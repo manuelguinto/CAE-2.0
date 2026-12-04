@@ -43,6 +43,9 @@ export function createSchoolCatalogClient(ask, showError) {
   }
 
   return {
+    getStudent: (id, signal) => call('/alumnos/' + pathSegment(id) + '/edicion', { signal }),
+    updateStudent: (id, body) => call('/alumnos/' + pathSegment(id) + '/edicion', { method: 'PUT', body }),
+    renewTutorCode: id => call('/alumnos/' + pathSegment(id) + '/codigo-tutor', { method: 'POST' }),
     download: type => call('/' + pathSegment(type) + '/exportacion', { csv: true }),
     importCsv: (type, file) => call('/' + pathSegment(type) + '/importaciones', { method: 'POST', body: file, csvUpload: true }),
     async loadSchedules(id) {

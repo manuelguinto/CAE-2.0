@@ -631,6 +631,44 @@ class SchoolRestIsolationTest {
     }
 
     @Test
+    void editsStudentAndRenewsTutorCodeOnlyInsideSchool() throws Exception {
+        var student = col(escuelaA, "alumnos").document(STUDENT);
+        student.update("codigoTutorHash", "123").get();
+        String editor = "/alumnos/" + STUDENT + "/edicion";
+        String codeRoute = "/alumnos/" + STUDENT + "/codigo-tutor";
+        var auth = person(uidA);
+        mvc.perform(get(route(escuelaA, editor)).header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.codigoTutorHash").value("123"));
+        col(escuelaA, "grupos").document("nuevo-grupo")
+                .set(Map.of("nombre", "Nuevo grupo ficticio", "activo", true)).get();
+        var cambios = new java.util.HashMap<String, Object>(Map.of("nombre", "Alumno actualizado",
+                "grupoId", GROUP_B, "matricula", "00102", "iniciales", "AA", "estado", "ACTIVO"));
+        mvc.perform(put(route(escuelaA, editor)).header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(cambios))).andExpect(status().isNotFound());
+        cambios.put("grupoId", "nuevo-grupo");
+        mvc.perform(put(route(escuelaA, editor)).header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(cambios))).andExpect(status().isNoContent());
+        assertEquals("nuevo-grupo", student.get().get().getString("idGrupo"));
+        assertEquals("00102", student.get().get().getString("matricula"));
+        assertEquals("123", student.get().get().getString("codigoTutorHash"));
+        mvc.perform(post(route(escuelaA, codeRoute)).header(HttpHeaders.AUTHORIZATION, person(uidB)))
+                .andExpect(status().isNotFound());
+        var result = mvc.perform(post(route(escuelaA, codeRoute)).header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk()).andReturn();
+        String issued = json.readTree(result.getResponse().getContentAsString()).path("codigoTutorHash").asText();
+        assertTrue(issued.matches("[0-9]{6}"));
+        assertEquals(issued, student.get().get().getString("codigoTutorHash"));
+        mvc.perform(post("/api/v2/sesiones/tutor").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("codigo", issued))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nombreCompleto").value("Alumno actualizado"))
+                .andExpect(jsonPath("$.idGrupo").value("nuevo-grupo"));
+        mvc.perform(post(route(escuelaA, codeRoute)).header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v2/sesiones/tutor").contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("codigo", issued)))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void monitoringExportsFiveRealXlsFilesInsideAuthorizedSchool() throws Exception {
         var reports = Map.of("RESUMEN", "Resumen", "FALTAS", "Faltas", "RETARDOS", "Retardos",
                 "FALTAS_GRUPO", "Faltas por grupo", "SUSPENSIONES_ACTIVAS", "Suspensiones");

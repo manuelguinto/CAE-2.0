@@ -151,6 +151,34 @@ public final class SchoolDomainController {
 
     public record AlumnoGuardado(String idAlumno, String codigoTutorHash) {}
 
+    @GetMapping("/alumnos/{alumnoId}/edicion")
+    public Map<String, Object> alumnoParaEditar(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String alumnoId) {
+        return domain.alumnoParaEditar(humanContext(authorization, escuelaId, GESTIONAR_ALUMNOS), alumnoId);
+    }
+
+    @PutMapping(value = "/alumnos/{alumnoId}/edicion", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void editarAlumno(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String alumnoId, @RequestBody JsonNode request) {
+        var context = humanContext(authorization, escuelaId, GESTIONAR_ALUMNOS);
+        var input = body(request, EditarAlumnoBody.class, java.util.Set.of("tutor"), "nombre", "grupoId", "estado");
+        var tutor = input.tutor() == null || input.tutor().isNull() ? null
+                : body(input.tutor(), SchoolDomainService.TutorDatos.class);
+        domain.editarAlumno(context, alumnoId, new SchoolDomainService.EdicionAlumno(
+                input.nombre(), input.grupoId(), input.matricula(), input.iniciales(), input.estado(), tutor));
+    }
+
+    @PostMapping("/alumnos/{alumnoId}/codigo-tutor")
+    public AlumnoGuardado regenerarCodigoTutor(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String escuelaId, @PathVariable String alumnoId) {
+        return new AlumnoGuardado(alumnoId,
+                domain.regenerarCodigoTutor(humanContext(authorization, escuelaId, GESTIONAR_ALUMNOS), alumnoId));
+    }
+
     @GetMapping("/alumnos/{alumnoId}/detalle")
     public SchoolDomainService.DetalleAlumno detalleAlumno(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -289,6 +317,8 @@ public final class SchoolDomainController {
 
     private record GrupoBody(String nombre) {}
     private record AlumnoBody(String nombre, String grupoId, JsonNode tutor) {}
+    private record EditarAlumnoBody(String nombre, String grupoId, String matricula, String iniciales, String estado,
+                                   JsonNode tutor) {}
     private record HorarioBody(LocalTime entrada, LocalTime salida) {}
     private record SuspensionBody(String id, String alumnoId, Instant inicio, Instant fin, String motivo, String severidad) {}
 }

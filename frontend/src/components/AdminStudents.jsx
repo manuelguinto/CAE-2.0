@@ -11,6 +11,7 @@ export default function AdminStudents({
   onSearch,
   loading,
   onViewStudent,
+  onEditStudent,
 }) {
   const [paginaActual, setPaginaActual] = useState(1)
   const [paginaCapturada, setPaginaCapturada] = useState('1')
@@ -144,7 +145,7 @@ export default function AdminStudents({
                     {grupoMap.get(String(alumno.idGrupo)) || alumno.idGrupo || '—'}
                   </td>
 
-                  <td className="px-5 py-4">
+                  <td className="space-x-2 px-5 py-4">
                     <button
                       type="button"
                       className="btn-secondary"
@@ -152,6 +153,8 @@ export default function AdminStudents({
                     >
                       Consultar registro
                     </button>
+                    {onEditStudent && <button type="button" className="btn-secondary"
+                      onClick={() => onEditStudent(alumno)}>Editar</button>}
                   </td>
                 </tr>
               )
@@ -189,6 +192,8 @@ export default function AdminStudents({
               >
                 Consultar registro
               </button>
+              {onEditStudent && <button type="button" className="btn-secondary mt-2 w-full"
+                onClick={() => onEditStudent(alumno)}>Editar</button>}
             </article>
           )
         })}

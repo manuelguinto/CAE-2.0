@@ -23,6 +23,11 @@ import java.util.Set;
 public class SchoolRepository {
     private static final java.security.SecureRandom TUTOR_CODES = new java.security.SecureRandom();
     public record ExitPolicy(boolean requiresAuthorization, long toleranceMinutes) {}
+
+    public static String claveMatricula(String matricula) {
+        return "matricula-" + java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(matricula.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
     @FunctionalInterface
     public interface Work<T> {
         T apply(Session session) throws Exception;
@@ -85,10 +90,15 @@ public class SchoolRepository {
         }
 
         public String emitirCodigoTutor(String alumnoId) throws Exception {
+            return emitirCodigoTutor(alumnoId, null);
+        }
+
+        public String emitirCodigoTutor(String alumnoId, String anterior) throws Exception {
             checkOpen();
             if (context.permission() != SchoolPermission.GESTIONAR_ALUMNOS) throw new SchoolAccessDeniedException();
             for (int intento = 0; intento < 10; intento++) {
                 String codigo = String.format(java.util.Locale.ROOT, "%06d", TUTOR_CODES.nextInt(1_000_000));
+                if (codigo.equals(anterior)) continue;
                 var index = codes.availableTutorCode(tx, codigo);
                 if (index.isPresent()) {
                     stage(index.get(), Action.CREATE, Map.of("escuelaId", school.getId(), "idAlumno", alumnoId));
@@ -97,6 +107,32 @@ public class SchoolRepository {
             }
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "No se pudo asignar un código de tutor.");
+        }
+
+        public void actualizarReservaMatricula(String alumnoId, String anterior, String nueva) {
+            checkOpen();
+            if (context.permission() != SchoolPermission.GESTIONAR_ALUMNOS || !hasSchoolWideScope()) {
+                throw new SchoolAccessDeniedException();
+            }
+            if (nueva.equals(anterior)) return;
+            var claves = SchoolCollection.CLAVES_UNICAS;
+            if (!nueva.isEmpty()) {
+                String clave = claveMatricula(nueva);
+                var reserva = get(claves, clave);
+                var alumnos = collection(SchoolCollection.ALUMNOS);
+                boolean ocupada = search(alumnos, alumnos.whereEqualTo("matricula", nueva),
+                        (id, data) -> !id.equals(alumnoId)).size() > 0;
+                if (ocupada || reserva.filter(data -> !alumnoId.equals(data.get("idAlumno"))).isPresent()) {
+                    throw new mx.edu.cetis117.asistencia.escuela.dominio.SchoolEventConflictException();
+                }
+                if (reserva.isEmpty()) create(claves, clave, Map.of("idAlumno", alumnoId));
+            }
+            if (anterior != null && !anterior.isEmpty()) {
+                String clave = claveMatricula(anterior);
+                if (get(claves, clave).filter(data -> alumnoId.equals(data.get("idAlumno"))).isPresent()) {
+                    delete(claves, clave);
+                }
+            }
         }
 
         public SchoolPrincipal.Kind actorKind() { return context.principal().kind(); }

@@ -6,7 +6,6 @@ import mx.edu.cetis117.asistencia.escuela.SchoolPermission;
 import mx.edu.cetis117.asistencia.escuela.SchoolRepository;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -160,8 +159,7 @@ public class SchoolDataExchange {
     }
 
     private static String claveMatricula(String matricula) {
-        return "matricula-" + java.util.Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(matricula.getBytes(StandardCharsets.UTF_8));
+        return SchoolRepository.claveMatricula(matricula);
     }
 
     private static <T> List<T> lote(List<T> filas) {

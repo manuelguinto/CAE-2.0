@@ -24,7 +24,7 @@ import static mx.edu.cetis117.asistencia.escuela.SchoolPermission.*;
 public final class SchoolDomainService {
 
     private static final List<String> CAMPOS_ALUMNO = List.of(
-            "idAlumno", "idGrupo", "matricula", "nombre", "activo"
+            "idAlumno", "idGrupo", "matricula", "nombre", "activo", "iniciales"
     );
     private static final List<String> CAMPOS_REGISTRO = List.of(
             "idAlumno", "idGrupo", "fechaEscolar", "fechaHoraEntrada", "fechaHoraSalida",
@@ -233,10 +233,17 @@ public final class SchoolDomainService {
     public record TutorDatos(String nombre, String parentesco, String telefono,
                              String telefonoAlternativo, String correo) {
         private Map<String, String> fields() {
+            text(nombre, "el nombre del tutor");
+            text(parentesco, "el parentesco");
+            text(telefono, "el teléfono");
+            return editableFields();
+        }
+
+        private Map<String, String> editableFields() {
             return Map.of(
-                    "nombre", tutorText(text(nombre, "el nombre del tutor"), 120),
-                    "parentesco", tutorText(text(parentesco, "el parentesco"), 80),
-                    "telefono", tutorText(text(telefono, "el teléfono"), 40),
+                    "nombre", tutorText(nombre, 120),
+                    "parentesco", tutorText(parentesco, 80),
+                    "telefono", tutorText(telefono, 40),
                     "telefonoAlternativo", tutorText(telefonoAlternativo, 40),
                     "correo", tutorText(correo, 254));
         }
@@ -245,6 +252,77 @@ public final class SchoolDomainService {
             if (normalized.length() > maxLength) throw new IllegalArgumentException("Un dato del tutor supera la longitud permitida.");
             return normalized;
         }
+    }
+
+    public record EdicionAlumno(String nombre, String grupoId, String matricula, String iniciales, String estado,
+                                TutorDatos tutor) {}
+
+    public Map<String, Object> alumnoParaEditar(SchoolContext context, String alumnoId) {
+        require(context, GESTIONAR_ALUMNOS);
+        return repository.readOnly(context, school -> {
+            var alumno = alumnoEditable(school, alumnoId);
+            var campos = new LinkedHashMap<String, Object>();
+            for (String campo : List.of("nombre", "idGrupo", "matricula", "iniciales", "codigoTutorHash")) {
+                if (alumno.get(campo) instanceof String valor
+                        && (!"codigoTutorHash".equals(campo) || valor.matches("[0-9]{1,6}"))) {
+                    campos.put(campo, valor);
+                }
+            }
+            campos.put("activo", Boolean.TRUE.equals(alumno.get("activo")));
+            if (alumno.get("tutor") instanceof Map<?, ?> tutor) {
+                var contacto = new LinkedHashMap<String, String>();
+                for (String campo : List.of("nombre", "parentesco", "telefono", "telefonoAlternativo", "correo")) {
+                    if (tutor.get(campo) instanceof String valor) contacto.put(campo, valor);
+                }
+                campos.put("tutor", contacto);
+            }
+            return campos;
+        });
+    }
+
+    public void editarAlumno(SchoolContext context, String alumnoId, EdicionAlumno cambios) {
+        require(context, GESTIONAR_ALUMNOS);
+        String nombre = TutorDatos.tutorText(text(cambios.nombre(), "nombre"), 200);
+        String matricula = TutorDatos.tutorText(cambios.matricula(), 48);
+        if (!matricula.isEmpty() && !matricula.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,47}")) {
+            throw new IllegalArgumentException("Matrícula inválida.");
+        }
+        if (!List.of("ACTIVO", "INACTIVO").contains(cambios.estado())) {
+            throw new IllegalArgumentException("Estado inválido.");
+        }
+        repository.transaction(context, school -> {
+            var alumno = alumnoEditable(school, alumnoId);
+            if (!cambios.grupoId().equals(alumno.get("idGrupo"))) active(school, GRUPOS, cambios.grupoId());
+            school.actualizarReservaMatricula(alumnoId,
+                    alumno.get("matricula") instanceof String anterior ? anterior : null, matricula);
+            var datos = new LinkedHashMap<>(alumno);
+            datos.put("nombre", nombre);
+            datos.put("idGrupo", cambios.grupoId());
+            datos.put("matricula", matricula);
+            datos.put("iniciales", TutorDatos.tutorText(cambios.iniciales(), 30).toUpperCase(java.util.Locale.ROOT));
+            datos.put("activo", "ACTIVO".equals(cambios.estado()));
+            if (cambios.tutor() != null) datos.put("tutor", cambios.tutor().editableFields());
+            school.set(ALUMNOS, alumnoId, datos);
+            return null;
+        });
+    }
+
+    public String regenerarCodigoTutor(SchoolContext context, String alumnoId) {
+        require(context, GESTIONAR_ALUMNOS);
+        return repository.transaction(context, school -> {
+            var alumno = alumnoEditable(school, alumnoId);
+            String codigo = school.emitirCodigoTutor(alumnoId,
+                    alumno.get("codigoTutorHash") instanceof String anterior ? anterior : null);
+            var datos = new LinkedHashMap<>(alumno);
+            datos.put("codigoTutorHash", codigo);
+            school.set(ALUMNOS, alumnoId, datos);
+            return codigo;
+        });
+    }
+
+    private static Map<String, Object> alumnoEditable(SchoolRepository.Session school, String alumnoId) {
+        if (!school.hasSchoolWideScope()) throw new SchoolAccessDeniedException();
+        return existing(school, ALUMNOS, alumnoId);
     }
 
     public void guardarHorario(SchoolContext context, String grupoId, String horarioId,

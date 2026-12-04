@@ -1,6 +1,7 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react'
 import AdminFrame from '../components/AdminFrame'
 import CatalogRegistration from '../components/CatalogRegistration'
+import SchoolStudentEditor from './SchoolStudentEditor'
 import AdminStudents from '../components/AdminStudents'
 import AuthorizationModule from '../components/AuthorizationModule'
 import SuspensionsModule from '../components/SuspensionsModule'
@@ -28,6 +29,7 @@ export default function SchoolWorkspace({ school, token, scope, onExpired, subti
   const [exitMessage, setExitMessage] = useState('')
   const [groupStatusRevision, setGroupStatusRevision] = useState(0)
   const [studentId, setStudentId] = useState('')
+  const [editingId, setEditingId] = useState('')
   const [revision, setRevision] = useState(0)
 
   const ask = useCallback((path, options = {}) =>
@@ -101,8 +103,12 @@ export default function SchoolWorkspace({ school, token, scope, onExpired, subti
     }
   }
 
+  if (editingId) return <SchoolStudentEditor key={editingId} id={editingId} groups={schoolGroups}
+    client={catalogClient} onClose={() => setEditingId('')} onSaved={() => setRevision(value => value + 1)} />
+
   if (selected) return <>
     <button type="button" className="btn-secondary" onClick={() => setStudentId('')}>Volver a administración</button>
+    <button type="button" className="btn-secondary ml-2" onClick={() => setEditingId(selected.idAlumno)}>Editar alumno</button>
     <Attendance key={selected.idAlumno} student={selected} client={adminClient} scope={scope} />
   </>
 
@@ -118,7 +124,8 @@ export default function SchoolWorkspace({ school, token, scope, onExpired, subti
           <AdminStudents alumnos={students} grupos={groups.map(([idGrupo, item]) => ({ idGrupo, nombre: item.nombre ?? idGrupo }))}
             filtros={filters} setFiltros={setFilters} loading={status.loading}
             onSearch={() => { setApplied({ ...filters }); setStudentId('') }}
-            onViewStudent={student => setStudentId(student.idAlumno)} />
+            onViewStudent={student => setStudentId(student.idAlumno)}
+            onEditStudent={student => setEditingId(student.idAlumno)} />
           <SchoolGroupStatus ask={ask} scope={scope} showError={showError} revision={groupStatusRevision + revision} />
         </section>
       )}
