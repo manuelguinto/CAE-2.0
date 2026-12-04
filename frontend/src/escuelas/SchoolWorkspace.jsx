@@ -102,7 +102,7 @@ export default function SchoolWorkspace({ school, token, scope, onExpired, subti
   }
 
   if (selected) return <>
-    <button type="button" className="btn-secondary" onClick={() => setStudentId('')}>Volver a administraci?n</button>
+    <button type="button" className="btn-secondary" onClick={() => setStudentId('')}>Volver a administración</button>
     <Attendance key={selected.idAlumno} student={selected} client={adminClient} scope={scope} />
   </>
 

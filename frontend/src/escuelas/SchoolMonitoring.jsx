@@ -37,7 +37,8 @@ export default function SchoolMonitoring({ groups, ask, showError }) {
           ...row, nombreAlumno: row.nombre, nombreGrupo: row.grupo, motivoSuspension: row.motivo, estado: 'Activa',
         })) : rows
       },
-      exportSummary: date => call('/monitoreo/exportacion?' + new URLSearchParams({ fecha: date }), { csv: true }),
+      exportReport: (tipo, fecha, filters) =>
+        call('/monitoreo/excel?' + new URLSearchParams({ tipo, fecha, ...filters }), { xls: true }),
     }
   }, [ask, showError])
   return <MonitoringModule schoolClient={schoolClient}

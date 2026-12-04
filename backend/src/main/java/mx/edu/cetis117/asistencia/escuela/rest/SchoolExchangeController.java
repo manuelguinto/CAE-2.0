@@ -6,6 +6,7 @@ import mx.edu.cetis117.asistencia.escuela.SchoolContext;
 import mx.edu.cetis117.asistencia.escuela.SchoolPermission;
 import mx.edu.cetis117.asistencia.escuela.intercambio.SchoolDataExchange;
 import mx.edu.cetis117.asistencia.escuela.intercambio.SchoolReports;
+import mx.edu.cetis117.asistencia.escuela.intercambio.SchoolMonitoringXls;
 import mx.edu.cetis117.asistencia.escuela.rest.auth.SchoolRestAuth;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -104,6 +105,25 @@ final class SchoolExchangeController {
                 List.of("idGrupo", "alumnosActivosActuales", "alumnosPresentes", "alumnosConRetardo"),
                 resumen.entrySet().stream().<List<?>>map(row -> List.of(row.getKey(), row.getValue().alumnosActivosActuales(),
                         row.getValue().alumnosPresentes(), row.getValue().alumnosConRetardo())).toList()));
+    }
+
+    @GetMapping(value = "/monitoreo/excel", produces = "application/vnd.ms-excel")
+    ResponseEntity<byte[]> exportarExcel(@PathVariable String escuelaId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam SchoolMonitoringXls.Reporte tipo,
+            @RequestParam(required = false) String grupoId,
+            @RequestParam(required = false) String nombre,
+            @RequestParam(required = false) String iniciales) throws IOException {
+        var principal = auth.authenticateHuman(authorization);
+        access.authorize(principal, escuelaId, EXPORTAR);
+        var scope = access.authorize(principal, escuelaId, MONITOREAR);
+        var datos = reports.monitoreoDetallado(scope, fecha);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"monitoreo-" + tipo.name().toLowerCase(java.util.Locale.ROOT) + "-" + fecha + ".xls\"")
+                .contentType(MediaType.parseMediaType("application/vnd.ms-excel"))
+                .body(SchoolMonitoringXls.escribir(datos, tipo, grupoId, nombre, iniciales));
     }
 
     private SchoolContext authorize(String authorization, String escuelaId, SchoolPermission permission) {

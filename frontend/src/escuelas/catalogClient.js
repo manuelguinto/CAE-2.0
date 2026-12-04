@@ -61,8 +61,9 @@ export function createSchoolCatalogClient(ask, showError) {
     async save(type, id, data) {
       if (type === 'alumnos') {
         const nombre = [data.nombre, data.apellidoPaterno, data.apellidoMaterno].filter(Boolean).join(' ')
-        await call('/alumnos/' + pathSegment(id), { method: 'PUT', body: { nombre, grupoId: data.idGrupo, tutor: data.tutor } })
-        return { idAlumno: id }
+        return await call('/alumnos/' + pathSegment(id) + '?confirmacion=true', {
+          method: 'PUT', body: { nombre, grupoId: data.idGrupo, tutor: data.tutor },
+        }) ?? { idAlumno: id }
       }
       const base = { entrada: data.horaEntrada, salida: data.horaSalida }
       if (!base.entrada || !base.salida || base.entrada >= base.salida) {

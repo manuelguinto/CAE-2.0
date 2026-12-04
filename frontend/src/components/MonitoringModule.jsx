@@ -85,11 +85,14 @@ export default function MonitoringModule({ codigo, grupos = [], schoolClient }) 
       const filtrosExportacion = tipo === 'RESUMEN' ? {} : tipo === 'FALTAS_GRUPO'
         ? { idGrupo: aplicados.idGrupo }
         : aplicados
-      const blob = await (schoolClient ? schoolClient.exportSummary(fecha) : exportarMonitoreo(tipo, fecha, filtrosExportacion, codigo))
+      const fechaExportacion = seccion === 'suspensiones' ? fechaHoy() : fecha
+      const blob = await (schoolClient
+        ? schoolClient.exportReport(tipo, fechaExportacion, filtrosExportacion)
+        : exportarMonitoreo(tipo, fecha, filtrosExportacion, codigo))
       const url = URL.createObjectURL(blob)
       const enlace = document.createElement('a')
       enlace.href = url
-      enlace.download = `monitoreo-${tipo.toLowerCase()}-${fecha}.${schoolClient ? 'csv' : 'xls'}`
+      enlace.download = `monitoreo-${tipo.toLowerCase()}-${fechaExportacion}.xls`
       document.body.appendChild(enlace)
       enlace.click()
       enlace.remove()
@@ -127,10 +130,10 @@ export default function MonitoringModule({ codigo, grupos = [], schoolClient }) 
             {seccion !== 'suspensiones' && <label className="text-sm font-semibold text-slate-800">Fecha
               <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} className="mt-1 block rounded-xl border border-[#cfdeed] bg-white px-3 py-2" />
             </label>}
-            {(!schoolClient || seccion === 'resumen') && <button type="button" onClick={() => exportar(tipoExportacion)} disabled={exportando || cargando} className="btn-export gap-2">
+            <button type="button" onClick={() => exportar(tipoExportacion)} disabled={exportando || cargando} className="btn-export gap-2">
               <ExcelIcon className="h-5 w-5 shrink-0" />
-              {exportando ? 'Preparando archivo…' : schoolClient ? 'Exportar a CSV' : 'Exportar a XLS'}
-            </button>}
+              {exportando ? 'Preparando archivo…' : 'Exportar a Excel'}
+            </button>
           </div>
         </div>
 

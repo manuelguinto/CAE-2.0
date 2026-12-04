@@ -24,8 +24,9 @@ export function schoolErrorMessage(error) {
   return statusMessages[error.status] ?? 'No se pudo completar la solicitud.'
 }
 
-export async function requestSchool(token, path, { signal, method = 'GET', body, csv = false, csvUpload = false, empty = false } = {}) {
+export async function requestSchool(token, path, { signal, method = 'GET', body, csv = false, xls = false, csvUpload = false, empty = false } = {}) {
   signal.throwIfAborted()
+  const expectedType = xls ? 'application/vnd.ms-excel' : csv ? 'text/csv' : 'application/json'
   const response = await fetch(PREFIX + path, {
     method,
     signal,
@@ -35,7 +36,7 @@ export async function requestSchool(token, path, { signal, method = 'GET', body,
     credentials: 'omit',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      Accept: csv ? 'text/csv, application/json;q=0.5' : 'application/json',
+      Accept: csv || xls ? expectedType + ', application/json;q=0.5' : expectedType,
       ...(body ? { 'Content-Type': csvUpload ? 'text/csv' : 'application/json' } : {}),
     },
     ...(body ? { body: csvUpload ? body : JSON.stringify(body) } : {}),
@@ -49,10 +50,10 @@ export async function requestSchool(token, path, { signal, method = 'GET', body,
   if (response.status === 204 || empty) return null
 
   const type = response.headers.get('Content-Type')?.toLowerCase()
-  if (csv ? !type?.startsWith('text/csv') : !type?.startsWith('application/json')) {
+  if (!type?.startsWith(expectedType)) {
     throw new Error('Formato de respuesta inesperado.')
   }
-  const result = await (csv ? response.blob() : response.json())
+  const result = await (csv || xls ? response.blob() : response.json())
   signal.throwIfAborted()
   return result
 }

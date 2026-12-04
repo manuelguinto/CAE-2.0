@@ -136,16 +136,20 @@ public final class SchoolDomainController {
     }
 
     @PutMapping(value = "/alumnos/{alumnoId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void guardarAlumno(
+    public org.springframework.http.ResponseEntity<AlumnoGuardado> guardarAlumno(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @PathVariable String escuelaId, @PathVariable String alumnoId, @RequestBody JsonNode request) {
+            @PathVariable String escuelaId, @PathVariable String alumnoId, @RequestBody JsonNode request,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean confirmacion) {
         SchoolContext context = humanContext(authorization, escuelaId, GESTIONAR_ALUMNOS);
         AlumnoBody input = body(request, AlumnoBody.class, java.util.Set.of("tutor"), "nombre", "grupoId");
         var tutor = input.tutor() == null || input.tutor().isNull() ? null
                 : body(input.tutor(), SchoolDomainService.TutorDatos.class, "nombre", "parentesco", "telefono");
-        domain.guardarAlumno(context, alumnoId, input.nombre(), input.grupoId(), tutor);
+        String codigo = domain.guardarAlumno(context, alumnoId, input.nombre(), input.grupoId(), tutor);
+        return confirmacion ? org.springframework.http.ResponseEntity.ok(new AlumnoGuardado(alumnoId, codigo))
+                : org.springframework.http.ResponseEntity.noContent().build();
     }
+
+    public record AlumnoGuardado(String idAlumno, String codigoTutorHash) {}
 
     @GetMapping("/alumnos/{alumnoId}/detalle")
     public SchoolDomainService.DetalleAlumno detalleAlumno(

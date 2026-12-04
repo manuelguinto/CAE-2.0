@@ -32,6 +32,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -487,13 +488,17 @@ class SchoolRestIsolationTest {
     @Test
     void alumnoWritesStayInsideSchoolAndRejectUnknownGroup() throws Exception {
         var tutor = Map.of("nombre", "Tutor ficticio", "parentesco", "Tutor", "telefono", "0000000000");
-        mvc.perform(put(route(escuelaA, "/alumnos/tutor-nuevo"))
+        var alta = mvc.perform(put(route(escuelaA, "/alumnos/tutor-nuevo")).param("confirmacion", "true")
                         .header(HttpHeaders.AUTHORIZATION, person(uidA))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body(Map.of("nombre", "Alumno ficticio nuevo", "grupoId", GROUP, "tutor", tutor))))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.idAlumno").value("tutor-nuevo"))
+                .andReturn();
         var nuevo = col(escuelaA, "alumnos").document("tutor-nuevo").get().get();
         assertTrue(nuevo.getString("codigoTutorHash").matches("[0-9]{6}"));
+        assertEquals(nuevo.getString("codigoTutorHash"),
+                json.readTree(alta.getResponse().getContentAsString()).path("codigoTutorHash").asText());
         assertFalse(col(escuelaB, "alumnos").document("tutor-nuevo").get().get().exists());
         mvc.perform(put(route(escuelaA, "/alumnos/" + STUDENT))
                         .header(HttpHeaders.AUTHORIZATION, person(uidA))
@@ -581,6 +586,32 @@ class SchoolRestIsolationTest {
         student.update("activo", false).get();
         mvc.perform(post("/api/v2/sesiones/tutor").contentType(MediaType.APPLICATION_JSON).content(lesson))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void monitoringExportsFiveRealXlsFilesInsideAuthorizedSchool() throws Exception {
+        var reports = Map.of("RESUMEN", "Resumen", "FALTAS", "Faltas", "RETARDOS", "Retardos",
+                "FALTAS_GRUPO", "Faltas por grupo", "SUSPENSIONES_ACTIVAS", "Suspensiones");
+        String path = "/monitoreo/excel";
+        for (var report : reports.entrySet()) {
+            var result = mvc.perform(get(route(escuelaA, path)).header(HttpHeaders.AUTHORIZATION, person(uidA))
+                            .param("fecha", "2026-11-18").param("tipo", report.getKey()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType("application/vnd.ms-excel"))
+                    .andReturn();
+            try (var libro = new org.apache.poi.hssf.usermodel.HSSFWorkbook(
+                    new java.io.ByteArrayInputStream(result.getResponse().getContentAsByteArray()))) {
+                var sheet = libro.getSheet(report.getValue());
+                assertNotNull(sheet);
+                if (report.getKey().equals("FALTAS")) {
+                    assertEquals(1, sheet.getLastRowNum());
+                    assertEquals("Alumno ficticio A", sheet.getRow(1).getCell(1).getStringCellValue());
+                }
+            }
+        }
+        mvc.perform(get(route(escuelaB, path)).header(HttpHeaders.AUTHORIZATION, person(uidA))
+                        .param("fecha", "2026-11-18").param("tipo", "FALTAS"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

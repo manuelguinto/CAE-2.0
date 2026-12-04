@@ -202,13 +202,13 @@ public final class SchoolDomainService {
         guardarAlumno(context, alumnoId, nombre, grupoId, null);
     }
 
-    public void guardarAlumno(SchoolContext context, String alumnoId, String nombre, String grupoId, TutorDatos tutor) {
+    public String guardarAlumno(SchoolContext context, String alumnoId, String nombre, String grupoId, TutorDatos tutor) {
         require(context, GESTIONAR_ALUMNOS);
         String nombreValidado = text(nombre, "nombre");
         var fields = new LinkedHashMap<String, Object>(Map.of(
                 "idAlumno", alumnoId, "idGrupo", grupoId, "nombre", nombreValidado));
         if (tutor != null) fields.put("tutor", tutor.fields());
-        repository.transaction(context, school -> {
+        return repository.transaction(context, school -> {
             active(school, GRUPOS, grupoId);
             if (!school.hasGroup(grupoId)) {
                 throw unavailable();
@@ -223,7 +223,8 @@ public final class SchoolDomainService {
                 datosAlumno.put("codigoTutorHash", school.emitirCodigoTutor(alumnoId));
             }
             save(school, ALUMNOS, alumnoId, previous, datosAlumno);
-            return null;
+            Object codigoGuardado = datosAlumno.getOrDefault("codigoTutorHash", codigoAnterior);
+            return codigoGuardado instanceof String codigo && codigo.matches("[0-9]{6}") ? codigo : null;
         });
     }
 
